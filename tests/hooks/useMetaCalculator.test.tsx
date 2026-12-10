@@ -175,6 +175,16 @@ describe('useMetaCalculator — Supabase e espelho local', () => {
     )
   })
 
+  it('mantém apenas números e separadores no campo da meta', async () => {
+    await render('store-1')
+
+    act(() => {
+      api?.setMonthlyGoal('R$ abc1.234,56xyz')
+    })
+
+    expect(api?.monthlyGoalInput).toBe('1.234,56')
+  })
+
   it('serializa as gravações do painel para manter o snapshot mais novo por último', async () => {
     const first = deferred()
     const second = deferred()

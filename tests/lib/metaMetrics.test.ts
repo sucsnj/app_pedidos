@@ -5,6 +5,7 @@ import {
   mergeHistoryByDate,
   parseDailyRevenueBatch,
   parsePositiveInt,
+  sanitizeAmountInput,
   sanitizeHistoryEntry,
   sanitizeMetaState,
   sortHistoryDesc,
@@ -130,6 +131,12 @@ describe('metaMetrics — entrada e normalização', () => {
     )
     expect(sanitizeHistoryEntry({ id: '', date: 'ontem' })).toBeNull()
     expect(sanitizeHistoryEntry({ id: 'x', date: '2026-10-01' })?.monthlyGoal).toBe(0)
+  })
+
+  it('mantém apenas números e separadores na digitação monetária', () => {
+    expect(sanitizeAmountInput('R$ abc1.234,56xyz')).toBe('1.234,56')
+    expect(sanitizeAmountInput('12a,3b4')).toBe('12,34')
+    expect(sanitizeAmountInput('texto')).toBe('')
   })
 
   it('valida inteiro positivo com fallback', () => {

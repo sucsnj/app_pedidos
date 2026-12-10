@@ -6,6 +6,7 @@ import {
   isValidDateString,
   parseDailyRevenueBatch,
   parsePositiveInt,
+  sanitizeAmountInput,
   sanitizeHistoryEntry,
   sanitizeMetaState,
   sortHistoryDesc,
@@ -300,7 +301,7 @@ export function useMetaCalculator({
       .finally(() => {
         if (sequence === saveSequenceRef.current) setSaving(false)
       })
-  }, [online, enqueuePanelSave, notify])
+  }, [online, enqueuePanelSave, isCurrentScope, notify])
 
   useEffect(() => {
     return () => {
@@ -317,7 +318,10 @@ export function useMetaCalculator({
     [history, closingDate],
   )
 
-  const setMonthlyGoal = useCallback((value: string) => setMonthlyGoalInput(value), [])
+  const setMonthlyGoal = useCallback(
+    (value: string) => setMonthlyGoalInput(sanitizeAmountInput(value)),
+    [],
+  )
   const setSellers = useCallback((value: string) => setSellersInput(value), [])
   const setConsideredDays = useCallback((value: string) => setConsideredDaysInput(value), [])
 

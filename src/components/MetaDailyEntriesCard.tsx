@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ClipboardEvent, KeyboardEvent } from 'react'
 import { CalendarDays, CheckCircle2, Eraser, Plus, Trash2 } from 'lucide-react'
+import { sanitizeAmountInput } from '../lib/metaMetrics'
 import { formatCurrency } from '../lib/utils'
 import { EmptyState, IconButton, inputClass } from './ui'
 import { CollapsibleCard } from './CollapsibleCard'
@@ -65,7 +66,7 @@ export function MetaDailyEntriesCard({
           type="text"
           inputMode="decimal"
           value={input}
-          onChange={(event) => setInput(event.target.value)}
+          onChange={(event) => setInput(sanitizeAmountInput(event.target.value))}
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
           placeholder="Ex.: 1.500,00 (Enter para lançar)"

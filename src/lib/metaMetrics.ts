@@ -99,6 +99,11 @@ export function formatAmountInput(value: number): string {
   })
 }
 
+/** Mantém apenas dígitos e separadores ao digitar/colar um valor monetário. */
+export function sanitizeAmountInput(raw: string): string {
+  return raw.replace(/[^0-9.,]/g, '')
+}
+
 /** Inteiro positivo digitado (vazio/inválido cai no fallback). */
 export function parsePositiveInt(raw: string, fallback: number): number {
   const parsed = Number.parseFloat(raw.trim().replace(',', '.'))
