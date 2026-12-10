@@ -110,6 +110,7 @@ export function MetaHistoryCard({
               consideredDays: entry.consideredDays,
               dailyRevenue: entry.dailyRevenue,
             })
+            const hasGoal = entry.monthlyGoal > 0
             return (
               <li
                 key={entry.id}
@@ -124,15 +125,19 @@ export function MetaHistoryCard({
                       </p>
                       <p className="truncate text-xs text-gray-500">
                         {entryMetrics.daysLogged} dia(s) · {formatCurrency(entryMetrics.totalSold)}{' '}
-                        {entry.monthlyGoal > 0
+                        {hasGoal
                           ? `de ${formatCurrency(entry.monthlyGoal)}`
                           : '· meta não definida'}
                       </p>
                     </div>
                     <span
-                      className={`shrink-0 rounded-lg px-2 py-0.5 text-xs font-extrabold tabular-nums ${progressTone(entryMetrics.progressPercentage)}`}
+                      className={`shrink-0 rounded-lg px-2 py-0.5 text-xs font-extrabold tabular-nums ${
+                        hasGoal
+                          ? progressTone(entryMetrics.progressPercentage)
+                          : 'bg-gray-100 text-gray-500'
+                      }`}
                     >
-                      {formatPercentage(entryMetrics.progressPercentage)}
+                      {hasGoal ? formatPercentage(entryMetrics.progressPercentage) : '—'}
                     </span>
                   </summary>
                   <div className="border-t border-gray-100 p-3">

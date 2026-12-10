@@ -6,6 +6,8 @@ import {
   isValidDateString,
   parseDailyRevenueBatch,
   parsePositiveInt,
+  sanitizeHistoryEntry,
+  sanitizeMetaState,
   sortHistoryDesc,
 } from '../lib/metaMetrics'
 import {
@@ -23,6 +25,7 @@ import {
 } from '../lib/metaStore'
 import { isOfflineError } from '../lib/offlineQueue'
 import { formatDate, getErrorMessage, parseNumberOrNull } from '../lib/utils'
+import { useOnline } from './useOnline'
 import type { FlashKind } from '../types/app'
 import type { MetaHistoryEntry, MetaState } from '../types/meta'
 
@@ -87,6 +90,9 @@ export function useMetaCalculator({
   const savedSignatureRef = useRef<string | null>(null)
   const saveSequenceRef = useRef(0)
   const saveErrorNotifiedRef = useRef(false)
+  const panelSaveChainRef = useRef<Promise<void>>(Promise.resolve())
+  const resettingScopeRef = useRef<string | null>(null)
+  const resetTokenRef = useRef(0)
   const latestRef = useRef<{ scopeKey: string | null; state: MetaState; signature: string }>({
     scopeKey: null,
     state: defaultMetaState(),
@@ -94,6 +100,7 @@ export function useMetaCalculator({
   })
 
   const scopeKey = ready && storeId ? storeId : null
+  const online = useOnline()
 
   const applyState = useCallback((next: MetaState): void => {
     setMonthlyGoalInput(next.monthlyGoal > 0 ? formatAmountInput(next.monthlyGoal) : '')
@@ -101,6 +108,27 @@ export function useMetaCalculator({
     setConsideredDaysInput(String(next.consideredDays))
     setDailyRevenue(next.dailyRevenue)
   }, [])
+
+  const enqueuePanelSave = useCallback(
+    (scope: string, snapshot: MetaState): Promise<void> => {
+      const task = panelSaveChainRef.current.then(async () => {
+        await saveMetaPanel(scope, snapshot)
+        await cacheMetaPanel(scope, snapshot)
+      })
+      panelSaveChainRef.current = task.then(
+        () => undefined,
+        () => undefined,
+      )
+      return task
+    },
+    [],
+  )
+
+  const isCurrentScope = useCallback(
+    (scope: string): boolean =>
+      latestRef.current.scopeKey === scope && loadedScopeRef.current === scope,
+    [],
+  )
 
   useEffect(() => {
     if (!scopeKey) {
@@ -139,8 +167,13 @@ export function useMetaCalculator({
       } catch (loadError) {
         if (cancelled) return
         if (isOfflineError(loadError)) {
-          nextState = (await readMetaPanel(scopeKey)) ?? defaultMetaState()
-          nextHistory = (await readMetaHistory(scopeKey)) ?? []
+          nextState = sanitizeMetaState(await readMetaPanel(scopeKey))
+          const mirroredHistory = (await readMetaHistory(scopeKey)) ?? []
+          nextHistory = sortHistoryDesc(
+            mirroredHistory
+              .map(sanitizeHistoryEntry)
+              .filter((entry): entry is MetaHistoryEntry => entry !== null),
+          )
           if (cancelled) return
         } else {
           setError(getErrorMessage(loadError))
@@ -161,7 +194,7 @@ export function useMetaCalculator({
     return () => {
       cancelled = true
     }
-  }, [scopeKey, notify, reloadKey, applyState])
+  }, [scopeKey, reloadKey, applyState])
 
   const monthlyGoal = useMemo(() => {
     const parsed = parseNumberOrNull(monthlyGoalInput)
@@ -191,19 +224,21 @@ export function useMetaCalculator({
     if (savedSignatureRef.current === signature) return
 
     const timer = setTimeout(() => {
+      if (resettingScopeRef.current === scopeKey) return
       if (savedSignatureRef.current === signature) return
       const sequence = ++saveSequenceRef.current
       const snapshot = state
       setSaving(true)
-      void saveMetaPanel(scopeKey, snapshot)
-        .then(async () => {
-          await cacheMetaPanel(scopeKey, snapshot)
+      void enqueuePanelSave(scopeKey, snapshot)
+        .then(() => {
           if (sequence !== saveSequenceRef.current) return
+          if (!isCurrentScope(scopeKey)) return
           savedSignatureRef.current = signature
           saveErrorNotifiedRef.current = false
         })
         .catch((saveError) => {
           if (sequence !== saveSequenceRef.current) return
+          if (!isCurrentScope(scopeKey)) return
           if (!saveErrorNotifiedRef.current) {
             saveErrorNotifiedRef.current = true
             notify(
@@ -220,18 +255,62 @@ export function useMetaCalculator({
     }, AUTOSAVE_MS)
 
     return () => clearTimeout(timer)
-  }, [scopeKey, loadedScope, loading, error, signature, state, notify])
+  }, [
+    scopeKey,
+    loadedScope,
+    loading,
+    error,
+    signature,
+    state,
+    notify,
+    enqueuePanelSave,
+    isCurrentScope,
+  ])
+
+  useEffect(() => {
+    if (!online) return
+    const latest = latestRef.current
+    const scope = latest.scopeKey
+    if (!scope || loadedScopeRef.current !== scope) return
+    if (resettingScopeRef.current === scope) return
+    if (savedSignatureRef.current === latest.signature) return
+
+    const sequence = ++saveSequenceRef.current
+    setSaving(true)
+    void enqueuePanelSave(scope, latest.state)
+      .then(() => {
+        if (sequence !== saveSequenceRef.current) return
+        if (!isCurrentScope(scope)) return
+        savedSignatureRef.current = latest.signature
+        saveErrorNotifiedRef.current = false
+      })
+      .catch((retryError) => {
+        if (sequence !== saveSequenceRef.current) return
+        if (!isCurrentScope(scope)) return
+        if (!saveErrorNotifiedRef.current) {
+          saveErrorNotifiedRef.current = true
+          notify(
+            isOfflineError(retryError)
+              ? 'Sem conexão — o painel de meta não foi salvo.'
+              : `Não foi possível salvar a meta: ${getErrorMessage(retryError)}`,
+            'error',
+          )
+        }
+      })
+      .finally(() => {
+        if (sequence === saveSequenceRef.current) setSaving(false)
+      })
+  }, [online, enqueuePanelSave, notify])
 
   useEffect(() => {
     return () => {
       const latest = latestRef.current
+      if (latest.scopeKey && resettingScopeRef.current === latest.scopeKey) return
       if (!latest.scopeKey || loadedScopeRef.current !== latest.scopeKey) return
       if (savedSignatureRef.current === latest.signature) return
-      void saveMetaPanel(latest.scopeKey, latest.state)
-        .then(() => cacheMetaPanel(latest.scopeKey as string, latest.state))
-        .catch(() => {})
+      void enqueuePanelSave(latest.scopeKey, latest.state).catch(() => {})
     }
-  }, [scopeKey])
+  }, [scopeKey, enqueuePanelSave])
 
   const historyForClosingDate = useMemo(
     () => history.find((entry) => entry.date === closingDate) ?? null,
@@ -284,6 +363,7 @@ export function useMetaCalculator({
           consideredDays,
           dailyRevenue: revenue,
         })
+        if (!isCurrentScope(scopeKey)) return false
         const nextHistory = sortHistoryDesc([
           entry,
           ...history.filter((current) => current.date !== closingDate),
@@ -294,12 +374,14 @@ export function useMetaCalculator({
         notify(`Fechamento de ${formatDateBR(closingDate)} guardado.`, 'success')
         return true
       } catch (saveError) {
-        notify(
-          isOfflineError(saveError)
-            ? 'Sem conexão — o fechamento não foi guardado.'
-            : `Não foi possível guardar o fechamento: ${getErrorMessage(saveError)}`,
-          'error',
-        )
+        if (isCurrentScope(scopeKey)) {
+          notify(
+            isOfflineError(saveError)
+              ? 'Sem conexão — o fechamento não foi guardado.'
+              : `Não foi possível guardar o fechamento: ${getErrorMessage(saveError)}`,
+            'error',
+          )
+        }
         return false
       } finally {
         setSaving(false)
@@ -314,6 +396,7 @@ export function useMetaCalculator({
       sellers,
       consideredDays,
       notify,
+      isCurrentScope,
     ],
   )
 
@@ -332,49 +415,57 @@ export function useMetaCalculator({
       try {
         setSaving(true)
         await deleteMetaClosing(id)
+        if (!isCurrentScope(scopeKey)) return
         const nextHistory = history.filter((entry) => entry.id !== id)
         setHistory(nextHistory)
         await cacheMetaHistory(scopeKey, nextHistory)
         notify('Fechamento excluído do histórico.', 'success')
       } catch (removeError) {
-        notify(
-          isOfflineError(removeError)
-            ? 'Sem conexão — o fechamento não foi excluído.'
-            : `Não foi possível excluir o fechamento: ${getErrorMessage(removeError)}`,
-          'error',
-        )
+        if (isCurrentScope(scopeKey)) {
+          notify(
+            isOfflineError(removeError)
+              ? 'Sem conexão — o fechamento não foi excluído.'
+              : `Não foi possível excluir o fechamento: ${getErrorMessage(removeError)}`,
+            'error',
+          )
+        }
       } finally {
         setSaving(false)
       }
     },
-    [scopeKey, history, notify],
+    [scopeKey, history, notify, isCurrentScope],
   )
 
   /** Zera apenas o painel atual (parâmetros e lançamentos); o histórico fica. */
   const resetPanel = useCallback(async (): Promise<void> => {
     if (!scopeKey) return
     const next = defaultMetaState()
-    applyState(next)
-    setClosingDate(localToday())
     const nextSignature = stateSignature(next)
+    const token = ++resetTokenRef.current
+    resettingScopeRef.current = scopeKey
     try {
       setSaving(true)
-      await saveMetaPanel(scopeKey, next)
-      await cacheMetaPanel(scopeKey, next)
+      await enqueuePanelSave(scopeKey, next)
+      if (!isCurrentScope(scopeKey)) return
+      applyState(next)
+      setClosingDate(localToday())
       savedSignatureRef.current = nextSignature
       saveErrorNotifiedRef.current = false
       notify('Painel reiniciado — o histórico de fechamentos foi preservado.', 'success')
     } catch (resetError) {
-      notify(
-        isOfflineError(resetError)
-          ? 'Sem conexão — o painel não foi reiniciado no banco.'
-          : `Não foi possível reiniciar o painel: ${getErrorMessage(resetError)}`,
-        'error',
-      )
+      if (isCurrentScope(scopeKey)) {
+        notify(
+          isOfflineError(resetError)
+            ? 'Sem conexão — o painel não foi reiniciado no banco.'
+            : `Não foi possível reiniciar o painel: ${getErrorMessage(resetError)}`,
+          'error',
+        )
+      }
     } finally {
+      if (resetTokenRef.current === token) resettingScopeRef.current = null
       setSaving(false)
     }
-  }, [scopeKey, applyState, notify])
+  }, [scopeKey, applyState, enqueuePanelSave, notify, isCurrentScope])
 
   const reload = useCallback((): void => {
     setReloadKey((current) => current + 1)

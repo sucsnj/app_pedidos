@@ -38,7 +38,7 @@ Obrigatório: `.env.local` com `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` �
 - **Shell** em precache (Workbox, `registerType: 'prompt'`); navegação e **catálogo** em `NetworkFirst` (TTL 7d).
 - **Espelho local** (IndexedDB): catálogo, pedidos, itens, sugestões, última contagem, relatório, perfil e painel/histórico de meta — a app abre offline com os dados da última sincronização.
 - **Fila de ações**: o autosave offline é enfileirado e reenviado quando a rede volta (banner "X alterações aguardando sincronização" + botões **Sincronizar**/**Descartar**).
-- O módulo `/management` **exige rede para escrever** (vendedores, vendas e meta) — fora da fila offline; a meta tem espelho de leitura.
+- O módulo `/management` **exige rede para escrever** (vendedores, vendas e meta) — fora da fila offline; a meta tem espelho de leitura e o autosave pendente é reenviado ao reconectar.
 
 ## Rotas
 

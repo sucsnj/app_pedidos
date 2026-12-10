@@ -81,7 +81,7 @@ export function MetaIndicatorsCard({ state, metrics }: MetaIndicatorsCardProps) 
             {hasGoal ? formatCurrency(state.monthlyGoal) : 'meta não definida'}
           </span>
           <span className="font-bold tabular-nums text-wine-700">
-            {formatPercentage(metrics.progressPercentage)}
+            {hasGoal ? formatPercentage(metrics.progressPercentage) : '—'}
           </span>
         </div>
       </div>

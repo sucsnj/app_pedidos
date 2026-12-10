@@ -73,6 +73,16 @@ async function advance(ms: number) {
   })
 }
 
+function deferred<T = void>() {
+  let resolve!: (value: T | PromiseLike<T>) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise
+    reject = rejectPromise
+  })
+  return { promise, resolve, reject }
+}
+
 const historyEntry: MetaHistoryEntry = {
   id: 'entry-1',
   date: '2026-10-01',
@@ -163,6 +173,43 @@ describe('useMetaCalculator — Supabase e espelho local', () => {
       'store-1',
       expect.objectContaining({ dailyRevenue: [1000] }),
     )
+  })
+
+  it('serializa as gravações do painel para manter o snapshot mais novo por último', async () => {
+    const first = deferred()
+    const second = deferred()
+    vi.mocked(saveMetaPanel)
+      .mockImplementationOnce(() => first.promise)
+      .mockImplementationOnce(() => second.promise)
+
+    await render('store-1')
+
+    act(() => {
+      api?.setMonthlyGoal('1000')
+    })
+    await advance(2000)
+    expect(saveMetaPanel).toHaveBeenCalledTimes(1)
+
+    act(() => {
+      api?.setMonthlyGoal('2000')
+    })
+    await advance(2000)
+    expect(saveMetaPanel).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      first.resolve()
+      for (let index = 0; index < 8; index += 1) await Promise.resolve()
+    })
+    expect(saveMetaPanel).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(saveMetaPanel).mock.calls[1][1]).toEqual(
+      expect.objectContaining({ monthlyGoal: 2000 }),
+    )
+
+    await act(async () => {
+      second.resolve()
+      for (let index = 0; index < 8; index += 1) await Promise.resolve()
+    })
+    expect(api?.state.monthlyGoal).toBe(2000)
   })
 
   it('guarda o dia no Supabase e atualiza histórico/espelho', async () => {
@@ -266,6 +313,69 @@ describe('useMetaCalculator — Supabase e espelho local', () => {
     expect(api?.history).toHaveLength(1)
   })
 
+  it('mantém o painel atual quando o reset falha no banco', async () => {
+    const state: MetaState = {
+      monthlyGoal: 22000,
+      sellers: 2,
+      consideredDays: 22,
+      dailyRevenue: [1000],
+    }
+    vi.mocked(fetchMetaPanel).mockResolvedValue(state)
+    vi.mocked(saveMetaPanel).mockRejectedValueOnce(new Error('falha ao gravar'))
+
+    await render('store-1')
+
+    await act(async () => {
+      await api?.resetPanel()
+    })
+
+    expect(api?.state).toEqual(state)
+    expect(api?.monthlyGoalInput).toBe('22.000,00')
+    expect(notify).toHaveBeenCalledWith(
+      expect.stringContaining('Não foi possível reiniciar o painel'),
+      'error',
+    )
+  })
+
+  it('não aplica um reset concluído depois da troca de loja', async () => {
+    const stateA: MetaState = {
+      monthlyGoal: 22000,
+      sellers: 2,
+      consideredDays: 22,
+      dailyRevenue: [1000],
+    }
+    const stateB: MetaState = {
+      monthlyGoal: 33000,
+      sellers: 3,
+      consideredDays: 20,
+      dailyRevenue: [2000],
+    }
+    vi.mocked(fetchMetaPanel).mockImplementation(async (storeId) =>
+      storeId === 'store-1' ? stateA : stateB,
+    )
+    const gate = deferred()
+    vi.mocked(saveMetaPanel).mockImplementationOnce(() => gate.promise)
+
+    await render('store-1')
+
+    let pending: Promise<void> | undefined
+    act(() => {
+      pending = api?.resetPanel()
+    })
+
+    await act(async () => {
+      root.render(<Harness storeId="store-2" />)
+    })
+    await settle()
+    expect(api?.state).toEqual(stateB)
+
+    await act(async () => {
+      gate.resolve()
+      await pending
+    })
+    expect(api?.state).toEqual(stateB)
+  })
+
   it('cai para o espelho local quando a leitura falha por falta de rede', async () => {
     vi.mocked(isOfflineError).mockReturnValue(true)
     vi.mocked(fetchMetaPanel).mockRejectedValue(new TypeError('Failed to fetch'))
@@ -285,6 +395,59 @@ describe('useMetaCalculator — Supabase e espelho local', () => {
     expect(api?.history).toHaveLength(1)
     expect(api?.error).toBeNull()
     expect(cacheMetaPanel).not.toHaveBeenCalled()
+  })
+
+  it('normaliza o espelho offline antes de aplicar painel e histórico', async () => {
+    vi.mocked(isOfflineError).mockReturnValue(true)
+    vi.mocked(fetchMetaPanel).mockRejectedValue(new TypeError('Failed to fetch'))
+    vi.mocked(fetchMetaHistory).mockRejectedValue(new TypeError('Failed to fetch'))
+    vi.mocked(readMetaPanel).mockResolvedValue({
+      monthlyGoal: 'invalido',
+      sellers: 0,
+      consideredDays: 0,
+      dailyRevenue: [800, 'x', -5],
+    } as unknown as MetaState)
+    vi.mocked(readMetaHistory).mockResolvedValue([
+      { id: '', date: '2026-10-01' },
+      { ...historyEntry, dailyRevenue: [1000, 'x'] },
+    ] as unknown as MetaHistoryEntry[])
+
+    await render('store-1')
+
+    expect(api?.state).toEqual({
+      monthlyGoal: 0,
+      sellers: 1,
+      consideredDays: 22,
+      dailyRevenue: [800],
+    })
+    expect(api?.history).toHaveLength(1)
+    expect(api?.history[0].id).toBe('entry-1')
+    expect(api?.history[0].dailyRevenue).toEqual([1000])
+  })
+
+  it('reenvia o autosave pendente quando a conexão volta', async () => {
+    await render('store-1')
+    await act(async () => {
+      window.dispatchEvent(new Event('offline'))
+    })
+
+    vi.mocked(saveMetaPanel).mockRejectedValueOnce(new Error('falha ao gravar'))
+    act(() => {
+      api?.setMonthlyGoal('22000')
+    })
+    await advance(2000)
+    expect(saveMetaPanel).toHaveBeenCalledTimes(1)
+
+    vi.mocked(saveMetaPanel).mockResolvedValue(undefined)
+    await act(async () => {
+      window.dispatchEvent(new Event('online'))
+      for (let index = 0; index < 8; index += 1) await Promise.resolve()
+    })
+
+    expect(saveMetaPanel).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(saveMetaPanel).mock.calls[1][1]).toEqual(
+      expect.objectContaining({ monthlyGoal: 22000 }),
+    )
   })
 
   it('mostra erro real de leitura e não entra em autosave', async () => {
