@@ -6,6 +6,7 @@ import { MetaHistoryCard } from './MetaHistoryCard'
 import { MetaIndicatorsCard } from './MetaIndicatorsCard'
 import { MetaParametersCard } from './MetaParametersCard'
 import { MetaPerformanceCard } from './MetaPerformanceCard'
+import { Spinner } from './ui'
 import type { FlashKind } from '../types/app'
 import type { MetaSaveMode } from '../hooks/useMetaCalculator'
 
@@ -13,6 +14,15 @@ interface MetaBoardProps {
   storeId: string | null
   ready: boolean
   notify: (message: string, kind?: FlashKind) => void
+}
+
+function MetaLoading({ message }: { message: string }) {
+  return (
+    <div className="flex items-center justify-center gap-2 py-10 text-wine-700">
+      <Spinner className="h-5 w-5" />
+      <span className="text-sm font-semibold">{message}</span>
+    </div>
+  )
 }
 
 /** Conteúdo da aba Meta do `/management`: calculador de meta e fechamentos. */
@@ -72,9 +82,7 @@ export function MetaBoard({ storeId, ready, notify }: MetaBoardProps) {
   }, [meta, confirm])
 
   if (!ready) {
-    return (
-      <p className="pt-6 text-center text-sm text-gray-500">Carregando a loja selecionada…</p>
-    )
+    return <MetaLoading message="Carregando a loja selecionada…" />
   }
 
   if (!storeId) {
@@ -86,7 +94,7 @@ export function MetaBoard({ storeId, ready, notify }: MetaBoardProps) {
   }
 
   if (meta.loading) {
-    return <p className="pt-6 text-center text-sm text-gray-500">Carregando a meta da loja…</p>
+    return <MetaLoading message="Carregando a meta da loja…" />
   }
 
   if (meta.error) {

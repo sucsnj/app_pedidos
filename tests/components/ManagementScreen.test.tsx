@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConfirmProvider } from '../../src/components/ConfirmDialog'
 import { ManagementScreen } from '../../src/components/ManagementScreen'
+import { fetchMetaPanel } from '../../src/lib/metaStore'
 import { createSeller, deactivateSeller, deleteCalculation, fetchHistory, fetchSalesRecords, fetchSellers, recordSales } from '../../src/lib/salesStore'
 
 declare global {
@@ -364,11 +365,12 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     await type(inputByLabel('Valor de Ana Souza'), '3289,49')
 
     // rodapé fixo: loja, total vendido e qtde de vendedores
-    expect(screenText()).toContain('vendedor(es)')
-    expect(screenText()).toContain('R$ 3.289,49')
+    const footer = container.querySelector('footer')
+    expect(footer?.textContent).toContain('vendedor(es)')
+    expect(footer?.textContent).toMatch(/R\$\s*3\.289,49/)
 
-    const meta = Array.from(container.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('Meta'),
+    const meta = Array.from(container.querySelectorAll<HTMLButtonElement>('nav button')).find(
+      (button) => button.textContent?.includes('Meta'),
     )
     if (!meta) throw new Error('aba Meta não encontrada')
 
@@ -377,13 +379,45 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     })
     await settle()
 
-    expect(screenText()).toContain('R$ 3.289,49')
-    expect(
-      Array.from(container.querySelectorAll('button')).some((button) =>
-        button.textContent?.includes('Registrar vendas'),
-      ),
-    ).toBe(false)
+    expect(container.querySelector('footer')?.textContent).toMatch(/R\$\s*3\.289,49/)
+    const registerButtons = Array.from(container.querySelectorAll('button')).filter(
+      (button) => button.textContent?.includes('Registrar vendas'),
+    )
+    expect(registerButtons.length).toBeGreaterThan(0)
+    expect(registerButtons.every((button) => button.closest('[hidden]') !== null)).toBe(true)
     expect(screenText()).toContain('Guardar o dia')
+  })
+
+  it('mantém a aba Meta montada ao alternar entre abas', async () => {
+    await act(async () => {
+      root.render(<Screen />)
+    })
+
+    const navButton = (label: string): HTMLButtonElement => {
+      const button = Array.from(container.querySelectorAll<HTMLButtonElement>('nav button')).find(
+        (candidate) => candidate.textContent?.includes(label),
+      )
+      if (!button) throw new Error(`aba ${label} não encontrada`)
+      return button
+    }
+
+    await act(async () => {
+      navButton('Meta').click()
+    })
+    await settle()
+    const callsAfterFirstVisit = vi.mocked(fetchMetaPanel).mock.calls.length
+    expect(callsAfterFirstVisit).toBeGreaterThan(0)
+
+    await act(async () => {
+      navButton('Vendas').click()
+    })
+    await settle()
+    await act(async () => {
+      navButton('Meta').click()
+    })
+    await settle()
+
+    expect(fetchMetaPanel).toHaveBeenCalledTimes(callsAfterFirstVisit)
   })
 
   it('desabilita "Registrar vendas" quando todos os vendedores estão vazios ou em 0', async () => {

@@ -36,6 +36,7 @@ export function ManagementScreen({
   preferredStoreId = null,
 }: ManagementScreenProps) {
   const [tab, setTab] = useState<ManagementTabId>('vendas')
+  const [metaMounted, setMetaMounted] = useState(false)
   const [reveal, setReveal] = useState({ history: 0, sellers: 0 })
   const { flash, notify } = useFlash()
   const selection = useStoreSelection({ userId, isAdmin, preferredStoreId })
@@ -56,6 +57,11 @@ export function ManagementScreen({
     sales.clearValues()
     setReveal((previous) => ({ ...previous, sellers: previous.sellers + 1 }))
   }, [sales])
+
+  const handleTabChange = useCallback((next: ManagementTabId) => {
+    setTab(next)
+    if (next === 'meta') setMetaMounted(true)
+  }, [])
 
   return (
     <>
@@ -89,70 +95,78 @@ export function ManagementScreen({
         }
       />
 
-      <TabsBar tabs={tabs} active={tab} onChange={setTab} />
+      <TabsBar tabs={tabs} active={tab} onChange={handleTabChange} />
 
       <main className={`${contentClass} pb-24 sm:pb-6`}>
-        {tab === 'meta' ? (
-          <MetaBoard storeId={selection.storeId || null} ready={selection.resolved} notify={notify} />
-        ) : (
-          <div className="grid gap-4 pt-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-            <div className="min-w-0">
-              <SalesMetricsPanel
-                meta={sales.meta}
-                referenceDate={sales.referenceDate}
-                error={sales.error}
-                registered={sales.registered}
-                zeroedCount={
-                  sales.result?.salesReport.filter((item) => item.value === 0).length ?? 0
-                }
-                onMetaChange={sales.setMeta}
-                onReferenceDateChange={sales.setReferenceDate}
-              />
-            </div>
-
-            <div className="min-w-0">
-              <SalesSellersCard
-                sellers={sales.sellers}
-                values={sales.values}
-                saving={sales.saving}
-                revealSignal={reveal.sellers}
-                onAdd={sales.addSeller}
-                onRename={sales.renameSeller}
-                onBind={sales.bindSeller}
-                onRemove={sales.removeSeller}
-                onValueChange={sales.setValue}
-                onClearValues={sales.clearValues}
-              />
-            </div>
-
-            <div className="min-w-0 xl:col-span-2">
-              <SalesResultCard
-                result={sales.result}
-                actions={
-                  <SalesActions
-                    tone="light"
-                    canRegister={sales.canRegister}
-                    hasAnyValue={sales.hasAnyValue}
-                    saving={sales.saving}
-                    onRegister={handleRegister}
-                    onClear={handleClearValues}
-                  />
-                }
-              />
-            </div>
-
-            <div className="min-w-0 xl:col-span-2">
-              <SalesHistoryPanel
-                history={sales.history}
-                stores={selection.stores}
-                loading={sales.loading}
-                revealSignal={reveal.history}
-                onLoad={sales.loadHistory}
-                onDelete={sales.removeHistory}
-              />
-            </div>
+        {metaMounted ? (
+          <div hidden={tab !== 'meta'}>
+            <MetaBoard
+              storeId={selection.storeId || null}
+              ready={selection.resolved}
+              notify={notify}
+            />
           </div>
-        )}
+        ) : null}
+        <div
+          hidden={tab !== 'vendas'}
+          className="grid gap-4 pt-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+        >
+          <div className="min-w-0">
+            <SalesMetricsPanel
+              meta={sales.meta}
+              referenceDate={sales.referenceDate}
+              error={sales.error}
+              registered={sales.registered}
+              zeroedCount={
+                sales.result?.salesReport.filter((item) => item.value === 0).length ?? 0
+              }
+              onMetaChange={sales.setMeta}
+              onReferenceDateChange={sales.setReferenceDate}
+            />
+          </div>
+
+          <div className="min-w-0">
+            <SalesSellersCard
+              sellers={sales.sellers}
+              values={sales.values}
+              saving={sales.saving}
+              revealSignal={reveal.sellers}
+              onAdd={sales.addSeller}
+              onRename={sales.renameSeller}
+              onBind={sales.bindSeller}
+              onRemove={sales.removeSeller}
+              onValueChange={sales.setValue}
+              onClearValues={sales.clearValues}
+            />
+          </div>
+
+          <div className="min-w-0 xl:col-span-2">
+            <SalesResultCard
+              result={sales.result}
+              actions={
+                <SalesActions
+                  tone="light"
+                  canRegister={sales.canRegister}
+                  hasAnyValue={sales.hasAnyValue}
+                  saving={sales.saving}
+                  onRegister={handleRegister}
+                  onClear={handleClearValues}
+                />
+              }
+            />
+          </div>
+
+          <div className="min-w-0 xl:col-span-2">
+            <SalesHistoryPanel
+              history={sales.history}
+              stores={selection.stores}
+              loading={sales.loading}
+              revealSignal={reveal.history}
+              onLoad={sales.loadHistory}
+              onDelete={sales.removeHistory}
+            />
+          </div>
+        </div>
       </main>
 
       <ManagementStatusBar

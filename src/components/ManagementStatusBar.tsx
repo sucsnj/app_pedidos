@@ -16,12 +16,15 @@ export function ManagementStatusBar({
   sellerCount,
 }: ManagementStatusBarProps) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/90 px-4 py-2 backdrop-blur sm:hidden">
+    <footer
+      aria-label="Resumo do gerenciamento"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/90 px-4 py-2 backdrop-blur sm:hidden"
+    >
       <p className="text-center text-xs font-semibold text-gray-600">
         {storeName ?? 'Sem loja'}
         {totalSold !== null ? ` · ${formatCurrency(totalSold)}` : ''}
         {sellerCount > 0 ? ` · ${sellerCount} vendedor(es)` : ''}
       </p>
-    </div>
+    </footer>
   )
 }
