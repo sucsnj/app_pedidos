@@ -26,20 +26,28 @@ afterEach(() => {
   container.remove()
 })
 
-async function render() {
+async function render(props: { entries?: number[]; onClear?: () => void } = {}) {
   await act(async () => {
     root.render(
       <ConfirmProvider>
         <MetaDailyEntriesCard
-          entries={[]}
+          entries={props.entries ?? []}
           plannedDailyGoal={1000}
           onAdd={vi.fn()}
           onRemove={vi.fn()}
-          onClear={vi.fn()}
+          onClear={props.onClear ?? vi.fn()}
         />
       </ConfirmProvider>,
     )
   })
+}
+
+function inputField(): HTMLInputElement {
+  const input = container.querySelector<HTMLInputElement>(
+    'input[aria-label="Faturamento do dia"]',
+  )
+  if (!input) throw new Error('campo de lançamento não encontrado')
+  return input
 }
 
 function typeInto(input: HTMLInputElement, value: string) {
@@ -54,15 +62,54 @@ function typeInto(input: HTMLInputElement, value: string) {
 describe('MetaDailyEntriesCard — campo de lançamento', () => {
   it('aceita apenas números e separadores', async () => {
     await render()
-    const input = container.querySelector<HTMLInputElement>(
-      'input[aria-label="Faturamento do dia"]',
-    )
-    if (!input) throw new Error('campo de lançamento não encontrado')
+    const input = inputField()
 
     await act(async () => {
       typeInto(input, 'R$ abc1.234,56xyz')
     })
 
     expect(input.value).toBe('1.234,56')
+  })
+
+  it('limpa o texto pendente quando os lançamentos são limpos por fora', async () => {
+    await render({ entries: [1000] })
+    const input = inputField()
+
+    await act(async () => {
+      typeInto(input, '500')
+    })
+    expect(input.value).toBe('500')
+
+    await render({ entries: [] })
+    expect(inputField().value).toBe('')
+  })
+
+  it('limpa o texto pendente ao confirmar "Limpar lançamentos"', async () => {
+    const onClear = vi.fn()
+    await render({ entries: [1000], onClear })
+    const input = inputField()
+
+    await act(async () => {
+      typeInto(input, '500')
+    })
+
+    const clearButton = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Limpar lançamentos"]',
+    )
+    if (!clearButton) throw new Error('botão de limpar não encontrado')
+    await act(async () => {
+      clearButton.click()
+    })
+
+    const acceptButton = container.querySelector<HTMLButtonElement>(
+      '[data-confirm-accept]',
+    )
+    if (!acceptButton) throw new Error('diálogo de confirmação não encontrado')
+    await act(async () => {
+      acceptButton.click()
+    })
+
+    expect(onClear).toHaveBeenCalled()
+    expect(inputField().value).toBe('')
   })
 })

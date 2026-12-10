@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ClipboardEvent, KeyboardEvent } from 'react'
 import { CalendarDays, CheckCircle2, Eraser, Plus, Trash2 } from 'lucide-react'
 import { sanitizeAmountInput } from '../lib/metaMetrics'
@@ -25,6 +25,10 @@ export function MetaDailyEntriesCard({
 }: MetaDailyEntriesCardProps) {
   const confirm = useConfirm()
   const [input, setInput] = useState('')
+
+  useEffect(() => {
+    if (entries.length === 0) setInput('')
+  }, [entries.length])
 
   const commit = (raw: string) => {
     if (raw.trim() === '') return
@@ -55,7 +59,10 @@ export function MetaDailyEntriesCard({
       confirmLabel: 'Limpar',
       tone: 'danger',
     })
-    if (confirmed) onClear()
+    if (confirmed) {
+      setInput('')
+      onClear()
+    }
   }
 
   return (
