@@ -47,7 +47,7 @@ Obrigatório: `.env.local` com `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` �
 | `/orders` | Pedidos: contagem, digitação, cadastro de produtos e comparativo. |
 | `/management` | Gestão: vendedores (cadastro no banco, por loja), lançamento de vendas com cálculo em tempo real, meta e histórico. |
 
-A navbar (`TopNav`) navega entre as seções declaradas em `src/lib/sections.ts`; dentro do `/management` há as abas **Vendas** e **Comparação** (em construção).
+A navbar (`TopNav`) navega entre as seções declaradas em `src/lib/sections.ts`; dentro do `/management` há as abas **Vendas** e **Meta** (calculador de meta por loja).
 
 ## Fluxo de uso
 

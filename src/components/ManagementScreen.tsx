@@ -11,17 +11,17 @@ import { SalesMetricsPanel } from './SalesMetricsPanel'
 import { SalesResultCard } from './SalesResultCard'
 import { SalesSellersCard } from './SalesSellersCard'
 import { ManagementStatusBar } from './ManagementStatusBar'
-import { SectionPlaceholder } from './SectionPlaceholder'
+import { MetaBoard } from './MetaBoard'
 import { SalesActions } from './SalesActions'
 import { StoreSelect } from './StoreSelect'
 import { TabsBar } from './TabsBar'
 import type { TabItem } from './TabsBar'
 
-type ManagementTabId = 'vendas' | 'comparacao'
+type ManagementTabId = 'vendas' | 'meta'
 
 const tabs: TabItem<ManagementTabId>[] = [
   { id: 'vendas', label: 'Vendas', short: 'Vendas', icon: Banknote },
-  { id: 'comparacao', label: 'Comparação', short: 'Comparação', icon: BarChart3 },
+  { id: 'meta', label: 'Meta', short: 'Meta', icon: BarChart3 },
 ]
 
 interface ManagementScreenProps {
@@ -79,19 +79,19 @@ export function ManagementScreen({
         </div>
       </header>
 
-      <OfflineBanner message="Sem conexão — o cadastro de vendedores, o histórico e o lançamento de vendas dependem do banco." />
+      <OfflineBanner
+        message={
+          tab === 'meta'
+            ? 'Sem conexão — o calculador de meta continua disponível; os dados ficam salvos neste dispositivo.'
+            : 'Sem conexão — o cadastro de vendedores, o histórico e o lançamento de vendas dependem do banco.'
+        }
+      />
 
       <TabsBar tabs={tabs} active={tab} onChange={setTab} />
 
       <main className={`${contentClass} pb-24 sm:pb-6`}>
-        {tab === 'comparacao' ? (
-          <div className="pt-4">
-            <SectionPlaceholder
-              title="Em construção"
-              description="Comparações entre períodos, evolução das metas e rankings de vendedores."
-              badge="Comparação · em breve"
-            />
-          </div>
+        {tab === 'meta' ? (
+          <MetaBoard storeId={selection.storeId || null} ready={selection.resolved} notify={notify} />
         ) : (
           <div className="grid gap-4 pt-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <div className="min-w-0">

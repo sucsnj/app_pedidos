@@ -344,13 +344,13 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     expect(screenText()).toContain('vendedor(es)')
     expect(screenText()).toContain('R$ 3.289,49')
 
-    const comparacao = Array.from(container.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('Comparação'),
+    const meta = Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Meta'),
     )
-    if (!comparacao) throw new Error('aba Comparação não encontrada')
+    if (!meta) throw new Error('aba Meta não encontrada')
 
     await act(async () => {
-      comparacao.click()
+      meta.click()
     })
 
     expect(screenText()).toContain('vendedor(es)')
@@ -493,7 +493,7 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     confirmSpy.mockRestore()
   })
 
-  it('possui as abas Vendas e Comparação, com a Comparação em construção', async () => {
+  it('possui as abas Vendas e Meta, com o calculador de meta', async () => {
     await act(async () => {
       root.render(<ManagementScreen />)
     })
@@ -501,20 +501,21 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     const tabs = Array.from(container.querySelectorAll('nav button'))
     const labels = tabs.map((button) => button.textContent ?? '')
     expect(labels.some((label) => label.includes('Vendas'))).toBe(true)
-    expect(labels.some((label) => label.includes('Comparação'))).toBe(true)
+    expect(labels.some((label) => label.includes('Meta'))).toBe(true)
     expect(screenText()).not.toContain('Em construção')
 
-    const comparacao = tabs.find(
-      (button) => button.textContent?.includes('Comparação'),
+    const meta = tabs.find(
+      (button) => button.textContent?.includes('Meta'),
     ) as HTMLButtonElement | undefined
-    if (!comparacao) throw new Error('aba Comparação não encontrada')
+    if (!meta) throw new Error('aba Meta não encontrada')
 
     await act(async () => {
-      comparacao.click()
+      meta.click()
     })
 
-    expect(screenText()).toContain('Em construção')
-    expect(screenText()).toContain('Comparações entre períodos')
+    expect(container.querySelector('[aria-label="Meta total do mês"]')).not.toBeNull()
+    expect(screenText()).toContain('Meta do mês')
+    expect(screenText()).toContain('Guardar o dia')
   })
 
   it('recarrega vendedores e histórico ao trocar de loja', async () => {
