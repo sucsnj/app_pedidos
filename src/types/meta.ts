@@ -40,11 +40,3 @@ export interface MetaMetrics {
   successRate: number
   averageDailyPerSeller: number
 }
-
-export interface MetaBackup {
-  app: string
-  version: number
-  exportedAt: string
-  state: MetaState
-  history: MetaHistoryEntry[]
-}

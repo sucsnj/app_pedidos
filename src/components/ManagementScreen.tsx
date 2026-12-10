@@ -67,29 +67,31 @@ export function ManagementScreen({
             showStoreSelector={selection.isAdmin}
             onSelectStore={selection.selectStore}
           />
-          <SalesActions
-            tone="dark"
-            className="sm:ml-auto"
-            canRegister={sales.canRegister}
-            hasAnyValue={sales.hasAnyValue}
-            saving={sales.saving}
-            onRegister={handleRegister}
-            onClear={handleClearValues}
-          />
+          {tab === 'vendas' ? (
+            <SalesActions
+              tone="dark"
+              className="sm:ml-auto"
+              canRegister={sales.canRegister}
+              hasAnyValue={sales.hasAnyValue}
+              saving={sales.saving}
+              onRegister={handleRegister}
+              onClear={handleClearValues}
+            />
+          ) : null}
         </div>
       </header>
 
       <OfflineBanner
         message={
           tab === 'meta'
-            ? 'Sem conexão — o calculador de meta continua disponível; os dados ficam salvos neste dispositivo.'
+            ? 'Sem conexão — exibindo a última meta salva neste dispositivo; as edições exigem rede.'
             : 'Sem conexão — o cadastro de vendedores, o histórico e o lançamento de vendas dependem do banco.'
         }
       />
 
       <TabsBar tabs={tabs} active={tab} onChange={setTab} />
 
-      <main className={`${contentClass} pb-24 sm:pb-6`}>
+      <main className={`${contentClass} ${tab === 'vendas' ? 'pb-24 sm:pb-6' : 'pb-6'}`}>
         {tab === 'meta' ? (
           <MetaBoard storeId={selection.storeId || null} ready={selection.resolved} notify={notify} />
         ) : (
@@ -153,11 +155,13 @@ export function ManagementScreen({
         )}
       </main>
 
-      <ManagementStatusBar
-        storeName={selection.activeStore?.name ?? null}
-        totalSold={sales.result?.summary.totalSold ?? null}
-        sellerCount={sales.sellers.length}
-      />
+      {tab === 'vendas' ? (
+        <ManagementStatusBar
+          storeName={selection.activeStore?.name ?? null}
+          totalSold={sales.result?.summary.totalSold ?? null}
+          sellerCount={sales.sellers.length}
+        />
+      ) : null}
 
       <FlashToast flash={flash} />
     </>

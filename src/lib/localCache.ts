@@ -7,6 +7,7 @@ import type {
   SuggestionsMap,
 } from '../types/app'
 import type { Order, Profile } from '../types/database'
+import type { MetaHistoryEntry, MetaState } from '../types/meta'
 import { resolveItemForCount } from './orders'
 
 const DB_NAME = 'pedidos-pwa'
@@ -90,6 +91,8 @@ const suggestionsKey = (storeId: string) => `suggestions:${storeId}`
 const lastOrderKey = (storeId: string) => `lastOrder:${storeId}`
 const reportKey = (storeId: string) => `report:${storeId}`
 const profileKey = (userId: string) => `profile:${userId}`
+const metaPanelKey = (storeId: string) => `metaPanel:${storeId}`
+const metaHistoryKey = (storeId: string) => `metaHistory:${storeId}`
 const catalogKey = 'catalog'
 
 export function cacheCatalog(catalog: Catalog): Promise<void> {
@@ -215,4 +218,23 @@ export function cacheProfile(
 
 export function readProfile(userId: string): Promise<Profile | null> {
   return readMirror<Profile>(profileKey(userId))
+}
+
+export function cacheMetaPanel(storeId: string, state: MetaState): Promise<void> {
+  return writeMirror(metaPanelKey(storeId), state)
+}
+
+export function readMetaPanel(storeId: string): Promise<MetaState | null> {
+  return readMirror<MetaState>(metaPanelKey(storeId))
+}
+
+export function cacheMetaHistory(
+  storeId: string,
+  history: MetaHistoryEntry[],
+): Promise<void> {
+  return writeMirror(metaHistoryKey(storeId), history)
+}
+
+export function readMetaHistory(storeId: string): Promise<MetaHistoryEntry[] | null> {
+  return readMirror<MetaHistoryEntry[]>(metaHistoryKey(storeId))
 }

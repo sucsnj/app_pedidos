@@ -231,6 +231,56 @@ export interface SalesRecordInsert {
 }
 export type SalesRecordUpdate = Partial<SalesRecordInsert>
 
+/* --- meta_panels (calculador de meta: painel atual por loja) --- */
+export interface MetaPanel {
+  store_id: string
+  monthly_goal: number
+  sellers: number
+  considered_days: number
+  daily_revenue: Json
+  created_at: string
+  updated_at: string
+  created_by: string | null
+  updated_by: string | null
+}
+export interface MetaPanelInsert {
+  store_id: string
+  monthly_goal?: number
+  sellers?: number
+  considered_days?: number
+  daily_revenue?: Json
+  created_by?: string | null
+  updated_by?: string | null
+}
+export type MetaPanelUpdate = Partial<MetaPanelInsert>
+
+/* --- meta_closings (calculador de meta: fechamentos diários) --- */
+export interface MetaClosing {
+  id: string
+  store_id: string
+  closing_date: string
+  monthly_goal: number
+  sellers: number
+  considered_days: number
+  daily_revenue: Json
+  created_at: string
+  updated_at: string
+  created_by: string | null
+  updated_by: string | null
+}
+export interface MetaClosingInsert {
+  id?: string
+  store_id: string
+  closing_date: string
+  monthly_goal?: number
+  sellers?: number
+  considered_days?: number
+  daily_revenue?: Json
+  created_by?: string | null
+  updated_by?: string | null
+}
+export type MetaClosingUpdate = Partial<MetaClosingInsert>
+
 /* --- Generic do Supabase (SupabaseDatabase) para consultas 100% tipadas --- */
 /**
  * Interfaces não possuem signature implícita de índice, então não satisfazem
@@ -303,6 +353,18 @@ export interface Database {
         Row: Recordish<SalesRecord>
         Insert: Recordish<SalesRecordInsert>
         Update: Recordish<SalesRecordUpdate>
+        Relationships: []
+      }
+      meta_panels: {
+        Row: Recordish<MetaPanel>
+        Insert: Recordish<MetaPanelInsert>
+        Update: Recordish<MetaPanelUpdate>
+        Relationships: []
+      }
+      meta_closings: {
+        Row: Recordish<MetaClosing>
+        Insert: Recordish<MetaClosingInsert>
+        Update: Recordish<MetaClosingUpdate>
         Relationships: []
       }
     }

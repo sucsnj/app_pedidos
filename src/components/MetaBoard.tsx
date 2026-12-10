@@ -18,7 +18,7 @@ interface MetaBoardProps {
 export function MetaBoard({ storeId, ready, notify }: MetaBoardProps) {
   const meta = useMetaCalculator({ storeId, ready, notify })
 
-  const handleSaveDay = useCallback(() => {
+  const handleSaveDay = useCallback(async () => {
     let mode: MetaSaveMode = 'create'
     if (meta.historyForClosingDate) {
       const sum = window.confirm(
@@ -35,7 +35,7 @@ export function MetaBoard({ storeId, ready, notify }: MetaBoardProps) {
       }
     }
 
-    const saved = meta.saveDay(mode)
+    const saved = await meta.saveDay(mode)
     if (!saved) return
 
     if (meta.dailyRevenue.length > 0) {
@@ -50,11 +50,48 @@ export function MetaBoard({ storeId, ready, notify }: MetaBoardProps) {
     const confirmed = window.confirm(
       'Resetar os parâmetros e lançamentos do painel? O histórico de fechamentos será preservado.',
     )
-    if (confirmed) meta.resetPanel()
+    if (confirmed) void meta.resetPanel()
   }, [meta])
+
+  if (!ready) {
+    return (
+      <p className="pt-6 text-center text-sm text-gray-500">Carregando a loja selecionada…</p>
+    )
+  }
+
+  if (!storeId) {
+    return (
+      <p className="pt-6 text-center text-sm text-gray-500">
+        Selecione uma loja para usar o calculador de meta.
+      </p>
+    )
+  }
+
+  if (meta.loading) {
+    return <p className="pt-6 text-center text-sm text-gray-500">Carregando a meta da loja…</p>
+  }
+
+  if (meta.error) {
+    return (
+      <div className="pt-6 text-center">
+        <p className="text-sm font-medium text-red-600">{meta.error}</p>
+        <button
+          type="button"
+          onClick={meta.reload}
+          className="mt-3 rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-200 active:scale-95"
+        >
+          Tentar novamente
+        </button>
+      </div>
+    )
+  }
 
   return (
     <div className="grid gap-4 pt-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      {meta.saving ? (
+        <p className="text-xs text-gray-400 xl:col-span-2">Salvando alterações…</p>
+      ) : null}
+
       <div className="min-w-0">
         <MetaParametersCard
           monthlyGoalInput={meta.monthlyGoalInput}
@@ -90,13 +127,11 @@ export function MetaBoard({ storeId, ready, notify }: MetaBoardProps) {
           history={meta.history}
           closingDate={meta.closingDate}
           hasClosingForDate={meta.historyForClosingDate !== null}
-          canSave={meta.dailyRevenue.length > 0}
+          canSave={meta.dailyRevenue.length > 0 && !meta.saving}
           onClosingDateChange={meta.setClosingDate}
           onSaveDay={handleSaveDay}
           onLoadEntry={meta.loadHistoryEntry}
           onDeleteEntry={meta.removeHistoryEntry}
-          onExport={meta.exportBackup}
-          onImport={meta.importBackup}
         />
       </div>
     </div>

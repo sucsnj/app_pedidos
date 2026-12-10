@@ -29,6 +29,9 @@ export function useStoreSelection({
     setLoading(true)
     setError(null)
     void (async () => {
+      const fallbackStoreId = isAdmin
+        ? readStorePreference(userId) ?? preferredStoreId ?? ''
+        : preferredStoreId ?? ''
       try {
         const { data, error: fetchError } = await supabase
           .from('stores')
@@ -37,11 +40,15 @@ export function useStoreSelection({
         if (cancelled) return
         if (fetchError) {
           setError(getErrorMessage(fetchError))
+          if (fallbackStoreId) setStoreId((current) => current || fallbackStoreId)
           return
         }
         setStores(data)
       } catch (err) {
-        if (!cancelled) setError(getErrorMessage(err))
+        if (!cancelled) {
+          setError(getErrorMessage(err))
+          if (fallbackStoreId) setStoreId((current) => current || fallbackStoreId)
+        }
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -49,7 +56,7 @@ export function useStoreSelection({
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [isAdmin, preferredStoreId, userId])
 
   useEffect(() => {
     if (storeId || stores.length === 0) return

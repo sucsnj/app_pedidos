@@ -7,8 +7,8 @@ interface ManagementStatusBarProps {
 }
 
 /**
- * Rodapé fixo do `/management` (equivalente ao `MobileStatusBar` do `/orders`):
- * aparece em todas as abas e só no mobile.
+ * Rodapé fixo da aba Vendas do `/management` (equivalente ao `MobileStatusBar`
+ * do `/orders`): aparece só na aba Vendas e só no mobile.
  */
 export function ManagementStatusBar({
   storeName,

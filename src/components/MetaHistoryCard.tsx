@@ -1,12 +1,9 @@
-import type { ChangeEvent } from 'react'
 import {
   ChevronRight,
-  Download,
   FolderOpen,
   History,
   Save,
   Trash2,
-  Upload,
 } from 'lucide-react'
 import { calculateMetaMetrics } from '../lib/metaMetrics'
 import { formatCurrency, formatDate, formatPercentage } from '../lib/utils'
@@ -20,11 +17,9 @@ interface MetaHistoryCardProps {
   hasClosingForDate: boolean
   canSave: boolean
   onClosingDateChange: (value: string) => void
-  onSaveDay: () => void
+  onSaveDay: () => void | Promise<void>
   onLoadEntry: (entry: MetaHistoryEntry) => void
-  onDeleteEntry: (id: string) => void
-  onExport: () => void
-  onImport: (text: string, mode: 'merge' | 'replace') => boolean
+  onDeleteEntry: (id: string) => void | Promise<void>
 }
 
 function progressTone(percentage: number): string {
@@ -33,7 +28,7 @@ function progressTone(percentage: number): string {
   return 'bg-gray-100 text-gray-600'
 }
 
-/** Fechamentos diários: guardar o dia, histórico, carregar/excluir e backup. */
+/** Fechamentos diários: guardar o dia, histórico, carregar no painel e excluir. */
 export function MetaHistoryCard({
   history,
   closingDate,
@@ -43,31 +38,7 @@ export function MetaHistoryCard({
   onSaveDay,
   onLoadEntry,
   onDeleteEntry,
-  onExport,
-  onImport,
 }: MetaHistoryCardProps) {
-  const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-    let text: string
-    try {
-      text = await file.text()
-    } catch {
-      return
-    }
-    const merge = window.confirm(
-      'Restaurar backup.\n\nOK = Mesclar o histórico por data\nCancelar = ver opção de substituir tudo',
-    )
-    if (!merge) {
-      const replace = window.confirm(
-        'Substituir todos os dados atuais pelo backup? Esta ação não pode ser desfeita.',
-      )
-      if (!replace) return
-    }
-    onImport(text, merge ? 'merge' : 'replace')
-  }
-
   const handleLoad = (entry: MetaHistoryEntry) => {
     const confirmed = window.confirm(
       `Carregar o fechamento de ${formatDate(new Date(`${entry.date}T12:00:00`))} no painel? Os lançamentos atuais serão substituídos.`,
@@ -79,14 +50,14 @@ export function MetaHistoryCard({
     const confirmed = window.confirm(
       `Excluir o fechamento de ${formatDate(new Date(`${entry.date}T12:00:00`))} do histórico?`,
     )
-    if (confirmed) onDeleteEntry(entry.id)
+    if (confirmed) void onDeleteEntry(entry.id)
   }
 
   return (
     <CollapsibleCard
       storageKey="management-meta-historico"
       title="Histórico de fechamentos"
-      subtitle="Guarde o dia para salvar um backup e revisar os lançamentos depois."
+      subtitle="Guarde o dia no banco para revisar os lançamentos depois."
       icon={<History className="h-5 w-5" />}
       accent="emerald"
       badge={<span className="text-xs text-gray-500">{history.length} dia(s)</span>}
@@ -106,36 +77,17 @@ export function MetaHistoryCard({
         </label>
         <button
           type="button"
-          onClick={onSaveDay}
+          onClick={() => void onSaveDay()}
           disabled={!canSave}
           title={
             canSave
-              ? 'Guardar o dia no histórico e baixar o backup'
+              ? 'Guardar o dia no histórico da loja'
               : 'Lance ao menos um dia para guardar'
           }
           className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-wine-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-wine-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <Save className="h-4 w-4" /> Guardar o dia
         </button>
-        <div className="flex flex-wrap gap-2 lg:ml-auto">
-          <button
-            type="button"
-            onClick={onExport}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-200 active:scale-95"
-          >
-            <Download className="h-4 w-4" /> Exportar backup
-          </button>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-200 active:scale-95">
-            <Upload className="h-4 w-4" /> Restaurar backup
-            <input
-              type="file"
-              accept=".json,application/json"
-              onChange={(event) => void handleFile(event)}
-              aria-label="Restaurar backup"
-              className="hidden"
-            />
-          </label>
-        </div>
       </div>
 
       {hasClosingForDate ? (
@@ -208,7 +160,7 @@ export function MetaHistoryCard({
                       <button
                         type="button"
                         onClick={() => handleLoad(entry)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-wine-50 px-2.5 py-1.5 text-xs font-semibold text-wine-700 transition hover:bg-wine-100 active:scale-95"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-wine-100 px-2.5 py-1.5 text-xs font-semibold text-wine-700 transition hover:bg-wine-200 active:scale-95"
                       >
                         <FolderOpen className="h-3.5 w-3.5" /> Carregar no painel
                       </button>

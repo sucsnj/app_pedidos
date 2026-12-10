@@ -38,7 +38,7 @@ export function MetaDailyEntriesCard({
 
   const handlePaste = (event: ClipboardEvent<HTMLInputElement>) => {
     const text = event.clipboardData.getData('text')
-    if (!/[\n\r\t;]/.test(text)) return
+    if (!/(?:[\n\r\t;]|,\s)/.test(text)) return
     event.preventDefault()
     const added = onAdd(text)
     if (added > 0) setInput('')
@@ -82,7 +82,8 @@ export function MetaDailyEntriesCard({
         </button>
       </div>
       <p className="mt-1 text-xs text-gray-400">
-        Dica: cole vários dias separados por quebra de linha, tabulação ou ponto e vírgula.
+        Dica: cole vários dias separados por quebra de linha, tabulação, ponto e vírgula ou
+        vírgula seguida de espaço.
       </p>
 
       {entries.length === 0 ? (

@@ -36,18 +36,18 @@ Obrigatório: `.env.local` com `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` �
 ## PWA e uso offline
 
 - **Shell** em precache (Workbox, `registerType: 'prompt'`); navegação e **catálogo** em `NetworkFirst` (TTL 7d).
-- **Espelho local** (IndexedDB): catálogo, pedidos, itens, sugestões, última contagem, relatório e perfil — a app abre offline com os dados da última sincronização.
+- **Espelho local** (IndexedDB): catálogo, pedidos, itens, sugestões, última contagem, relatório, perfil e painel/histórico de meta — a app abre offline com os dados da última sincronização.
 - **Fila de ações**: o autosave offline é enfileirado e reenviado quando a rede volta (banner "X alterações aguardando sincronização" + botões **Sincronizar**/**Descartar**).
-- O módulo `/management` (vendedores/histórico) **exige rede** — fora da fila offline.
+- O módulo `/management` **exige rede para escrever** (vendedores, vendas e meta) — fora da fila offline; a meta tem espelho de leitura.
 
 ## Rotas
 
 | Rota | Tela |
 | --- | --- |
 | `/orders` | Pedidos: contagem, digitação, cadastro de produtos e comparativo. |
-| `/management` | Gestão: vendedores (cadastro no banco, por loja), lançamento de vendas com cálculo em tempo real, meta e histórico. |
+| `/management` | Gestão: vendedores (cadastro no banco, por loja), lançamento de vendas com cálculo em tempo real, calculador de meta e histórico — tudo persistido no Supabase por loja. |
 
-A navbar (`TopNav`) navega entre as seções declaradas em `src/lib/sections.ts`; dentro do `/management` há as abas **Vendas** e **Meta** (calculador de meta por loja).
+A navbar (`TopNav`) navega entre as seções declaradas em `src/lib/sections.ts`; dentro do `/management` há as abas **Vendas** e **Meta** (calculador de meta por loja, com autosave).
 
 ## Fluxo de uso
 

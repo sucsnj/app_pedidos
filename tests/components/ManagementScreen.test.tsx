@@ -32,6 +32,14 @@ vi.mock('../../src/lib/salesStore', () => ({
   recordSales: vi.fn(),
 }))
 
+vi.mock('../../src/lib/metaStore', () => ({
+  fetchMetaPanel: vi.fn(async () => null),
+  fetchMetaHistory: vi.fn(async () => []),
+  saveMetaPanel: vi.fn(async () => undefined),
+  saveMetaClosing: vi.fn(),
+  deleteMetaClosing: vi.fn(async () => undefined),
+}))
+
 vi.mock('../../src/lib/supabase', () => ({
   supabase: {
     from: () => ({
@@ -112,6 +120,12 @@ async function type(element: HTMLInputElement, text: string): Promise<void> {
 
 function screenText(): string {
   return (container.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ')
+}
+
+async function settle() {
+  await act(async () => {
+    for (let index = 0; index < 8; index += 1) await Promise.resolve()
+  })
 }
 
 describe('ManagementScreen — digitação do valor do vendedor', () => {
@@ -333,7 +347,7 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     }
   })
 
-  it('mantém o rodapé fixo com loja e total em todas as abas', async () => {
+  it('mostra o rodapé e as ações de vendas só na aba Vendas', async () => {
     await act(async () => {
       root.render(<ManagementScreen />)
     })
@@ -352,9 +366,15 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     await act(async () => {
       meta.click()
     })
+    await settle()
 
-    expect(screenText()).toContain('vendedor(es)')
-    expect(screenText()).toContain('R$ 3.289,49')
+    expect(screenText()).not.toContain('R$ 3.289,49')
+    expect(
+      Array.from(container.querySelectorAll('button')).some((button) =>
+        button.textContent?.includes('Registrar vendas'),
+      ),
+    ).toBe(false)
+    expect(screenText()).toContain('Guardar o dia')
   })
 
   it('desabilita "Registrar vendas" quando todos os vendedores estão vazios ou em 0', async () => {
@@ -512,6 +532,7 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     await act(async () => {
       meta.click()
     })
+    await settle()
 
     expect(container.querySelector('[aria-label="Meta total do mês"]')).not.toBeNull()
     expect(screenText()).toContain('Meta do mês')

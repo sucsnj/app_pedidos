@@ -1,25 +1,34 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   calculateMetaMetrics,
+  defaultMetaState,
   formatAmountInput,
-  mergeHistoryByDate,
+  isValidDateString,
   parseDailyRevenueBatch,
   parsePositiveInt,
   sortHistoryDesc,
 } from '../lib/metaMetrics'
 import {
-  downloadMetaBackup,
-  loadMetaPanel,
-  metaScopeKey,
-  parseBackupText,
+  cacheMetaHistory,
+  cacheMetaPanel,
+  readMetaHistory,
+  readMetaPanel,
+} from '../lib/localCache'
+import {
+  deleteMetaClosing,
+  fetchMetaHistory,
+  fetchMetaPanel,
+  saveMetaClosing,
   saveMetaPanel,
 } from '../lib/metaStore'
-import { formatDate, newId, parseNumberOrNull } from '../lib/utils'
+import { isOfflineError } from '../lib/offlineQueue'
+import { formatDate, getErrorMessage, parseNumberOrNull } from '../lib/utils'
 import type { FlashKind } from '../types/app'
 import type { MetaHistoryEntry, MetaState } from '../types/meta'
 
 export type MetaSaveMode = 'create' | 'sum' | 'replace'
-export type MetaRestoreMode = 'merge' | 'replace'
+
+const AUTOSAVE_MS = 2000
 
 export interface MetaCalculatorParams {
   storeId?: string | null
@@ -41,9 +50,21 @@ function formatDateBR(date: string): string {
   return formatDate(new Date(`${date}T12:00:00`))
 }
 
+function stateSignature(state: MetaState): string {
+  return `${state.monthlyGoal}|${state.sellers}|${state.consideredDays}|${state.dailyRevenue.join(',')}`
+}
+
+function appendNewEntries(existing: number[], current: number[]): number[] {
+  const startsWithSaved =
+    current.length >= existing.length &&
+    existing.every((value, index) => current[index] === value)
+  return [...existing, ...(startsWithSaved ? current.slice(existing.length) : current)]
+}
+
 /**
  * Controller do "Calculador de Meta" (`/management`, aba Meta): parâmetros do
- * mês, lançamentos diários, indicadores derivados, fechamentos salvos e backup.
+ * mês, lançamentos diários, indicadores derivados e fechamentos persistidos
+ * por loja no Supabase (com espelho local de leitura).
  */
 export function useMetaCalculator({
   storeId = null,
@@ -57,35 +78,97 @@ export function useMetaCalculator({
   const [history, setHistory] = useState<MetaHistoryEntry[]>([])
   const [closingDate, setClosingDate] = useState(localToday)
   const [loadedScope, setLoadedScope] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
-  const scopeKey = ready ? metaScopeKey(storeId) : null
+  const loadedScopeRef = useRef<string | null>(null)
+  const savedSignatureRef = useRef<string | null>(null)
+  const saveSequenceRef = useRef(0)
+  const saveErrorNotifiedRef = useRef(false)
+  const latestRef = useRef<{ scopeKey: string | null; state: MetaState; signature: string }>({
+    scopeKey: null,
+    state: defaultMetaState(),
+    signature: stateSignature(defaultMetaState()),
+  })
 
-  // Trocar de loja recarrega o painel daquela loja (reset no render, antes de
-  // pintar a tela). Sem loja resolvida, nada é carregado nem gravado.
-  if (scopeKey !== loadedScope) {
-    setLoadedScope(scopeKey)
-    if (scopeKey) {
-      const data = loadMetaPanel(storeId)
-      setMonthlyGoalInput(
-        data.state.monthlyGoal > 0 ? formatAmountInput(data.state.monthlyGoal) : '',
-      )
-      setSellersInput(String(data.state.sellers))
-      setConsideredDaysInput(String(data.state.consideredDays))
-      setDailyRevenue(data.state.dailyRevenue)
-      setHistory(data.history)
-      setClosingDate(localToday())
+  const scopeKey = ready && storeId ? storeId : null
+
+  const applyState = useCallback((next: MetaState): void => {
+    setMonthlyGoalInput(next.monthlyGoal > 0 ? formatAmountInput(next.monthlyGoal) : '')
+    setSellersInput(String(next.sellers))
+    setConsideredDaysInput(String(next.consideredDays))
+    setDailyRevenue(next.dailyRevenue)
+  }, [])
+
+  useEffect(() => {
+    if (!scopeKey) {
+      setLoadedScope(null)
+      setLoading(false)
+      setError(null)
+      loadedScopeRef.current = null
+      savedSignatureRef.current = null
+      saveErrorNotifiedRef.current = false
+      return
     }
-  }
+
+    let cancelled = false
+    setLoading(true)
+    setLoadedScope(null)
+    setError(null)
+    loadedScopeRef.current = null
+    saveErrorNotifiedRef.current = false
+
+    void (async () => {
+      let nextState: MetaState
+      let nextHistory: MetaHistoryEntry[]
+
+      try {
+        const [panel, entries] = await Promise.all([
+          fetchMetaPanel(scopeKey),
+          fetchMetaHistory(scopeKey),
+        ])
+        if (cancelled) return
+        nextState = panel ?? defaultMetaState()
+        nextHistory = entries
+        await Promise.all([
+          cacheMetaPanel(scopeKey, nextState),
+          cacheMetaHistory(scopeKey, nextHistory),
+        ])
+      } catch (loadError) {
+        if (cancelled) return
+        if (isOfflineError(loadError)) {
+          nextState = (await readMetaPanel(scopeKey)) ?? defaultMetaState()
+          nextHistory = (await readMetaHistory(scopeKey)) ?? []
+          if (cancelled) return
+        } else {
+          setError(getErrorMessage(loadError))
+          setLoading(false)
+          return
+        }
+      }
+
+      applyState(nextState)
+      setHistory(nextHistory)
+      setClosingDate(localToday())
+      savedSignatureRef.current = stateSignature(nextState)
+      loadedScopeRef.current = scopeKey
+      setLoadedScope(scopeKey)
+      setLoading(false)
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [scopeKey, notify, reloadKey, applyState])
 
   const monthlyGoal = useMemo(() => {
     const parsed = parseNumberOrNull(monthlyGoalInput)
     return parsed !== null && parsed > 0 ? parsed : 0
   }, [monthlyGoalInput])
 
-  const sellers = useMemo(
-    () => parsePositiveInt(sellersInput, 1),
-    [sellersInput],
-  )
+  const sellers = useMemo(() => parsePositiveInt(sellersInput, 1), [sellersInput])
   const consideredDays = useMemo(
     () => parsePositiveInt(consideredDaysInput, 22),
     [consideredDaysInput],
@@ -97,11 +180,58 @@ export function useMetaCalculator({
   )
 
   const metrics = useMemo(() => calculateMetaMetrics(state), [state])
+  const signature = useMemo(() => stateSignature(state), [state])
 
   useEffect(() => {
-    if (!scopeKey) return
-    saveMetaPanel(storeId, { state, history })
-  }, [scopeKey, storeId, state, history])
+    latestRef.current = { scopeKey, state, signature }
+  }, [scopeKey, state, signature])
+
+  useEffect(() => {
+    if (!scopeKey || loadedScope !== scopeKey || loading || error) return
+    if (savedSignatureRef.current === signature) return
+
+    const timer = setTimeout(() => {
+      if (savedSignatureRef.current === signature) return
+      const sequence = ++saveSequenceRef.current
+      const snapshot = state
+      setSaving(true)
+      void saveMetaPanel(scopeKey, snapshot)
+        .then(async () => {
+          await cacheMetaPanel(scopeKey, snapshot)
+          if (sequence !== saveSequenceRef.current) return
+          savedSignatureRef.current = signature
+          saveErrorNotifiedRef.current = false
+        })
+        .catch((saveError) => {
+          if (sequence !== saveSequenceRef.current) return
+          if (!saveErrorNotifiedRef.current) {
+            saveErrorNotifiedRef.current = true
+            notify(
+              isOfflineError(saveError)
+                ? 'Sem conexão — o painel de meta não foi salvo.'
+                : `Não foi possível salvar a meta: ${getErrorMessage(saveError)}`,
+              'error',
+            )
+          }
+        })
+        .finally(() => {
+          if (sequence === saveSequenceRef.current) setSaving(false)
+        })
+    }, AUTOSAVE_MS)
+
+    return () => clearTimeout(timer)
+  }, [scopeKey, loadedScope, loading, error, signature, state, notify])
+
+  useEffect(() => {
+    return () => {
+      const latest = latestRef.current
+      if (!latest.scopeKey || loadedScopeRef.current !== latest.scopeKey) return
+      if (savedSignatureRef.current === latest.signature) return
+      void saveMetaPanel(latest.scopeKey, latest.state)
+        .then(() => cacheMetaPanel(latest.scopeKey as string, latest.state))
+        .catch(() => {})
+    }
+  }, [scopeKey])
 
   const historyForClosingDate = useMemo(
     () => history.find((entry) => entry.date === closingDate) ?? null,
@@ -129,116 +259,126 @@ export function useMetaCalculator({
   }, [])
 
   const saveDay = useCallback(
-    (mode: MetaSaveMode): boolean => {
-      if (!closingDate) {
-        notify('Informe a data do fechamento.', 'error')
+    async (mode: MetaSaveMode): Promise<boolean> => {
+      if (!scopeKey) {
+        notify('Selecione uma loja para guardar o fechamento.', 'error')
         return false
       }
-      const existing = history.find((entry) => entry.date === closingDate)
-      const now = new Date().toISOString()
-      let entry: MetaHistoryEntry
+      if (!closingDate || !isValidDateString(closingDate)) {
+        notify('Informe uma data de fechamento válida.', 'error')
+        return false
+      }
 
-      if (existing) {
-        const revenue =
-          mode === 'sum' ? [...existing.dailyRevenue, ...dailyRevenue] : [...dailyRevenue]
-        entry = {
-          ...existing,
-          monthlyGoal,
-          sellers,
-          consideredDays,
-          dailyRevenue: revenue,
-          updatedAt: now,
-        }
-      } else {
-        entry = {
-          id: newId(),
+      const existing = history.find((entry) => entry.date === closingDate)
+      const revenue =
+        mode === 'sum' && existing
+          ? appendNewEntries(existing.dailyRevenue, dailyRevenue)
+          : [...dailyRevenue]
+
+      try {
+        setSaving(true)
+        const entry = await saveMetaClosing(scopeKey, {
           date: closingDate,
           monthlyGoal,
           sellers,
           consideredDays,
-          dailyRevenue: [...dailyRevenue],
-          createdAt: now,
-          updatedAt: now,
-        }
+          dailyRevenue: revenue,
+        })
+        const nextHistory = sortHistoryDesc([
+          entry,
+          ...history.filter((current) => current.date !== closingDate),
+        ])
+        setHistory(nextHistory)
+        await cacheMetaHistory(scopeKey, nextHistory)
+        saveErrorNotifiedRef.current = false
+        notify(`Fechamento de ${formatDateBR(closingDate)} guardado.`, 'success')
+        return true
+      } catch (saveError) {
+        notify(
+          isOfflineError(saveError)
+            ? 'Sem conexão — o fechamento não foi guardado.'
+            : `Não foi possível guardar o fechamento: ${getErrorMessage(saveError)}`,
+          'error',
+        )
+        return false
+      } finally {
+        setSaving(false)
       }
-
-      const nextHistory = sortHistoryDesc([
-        entry,
-        ...history.filter((current) => current.date !== closingDate),
-      ])
-      setHistory(nextHistory)
-      downloadMetaBackup(state, nextHistory, closingDate)
-      notify(`Fechamento de ${formatDateBR(closingDate)} guardado — backup baixado.`, 'success')
-      return true
     },
-    [closingDate, history, dailyRevenue, monthlyGoal, sellers, consideredDays, state, notify],
+    [
+      scopeKey,
+      closingDate,
+      history,
+      dailyRevenue,
+      monthlyGoal,
+      sellers,
+      consideredDays,
+      notify,
+    ],
   )
 
   const loadHistoryEntry = useCallback(
     (entry: MetaHistoryEntry): void => {
-      setMonthlyGoalInput(
-        entry.monthlyGoal > 0 ? formatAmountInput(entry.monthlyGoal) : '',
-      )
-      setSellersInput(String(entry.sellers))
-      setConsideredDaysInput(String(entry.consideredDays))
-      setDailyRevenue([...entry.dailyRevenue])
+      applyState(entry)
       setClosingDate(entry.date)
       notify(`Fechamento de ${formatDateBR(entry.date)} carregado no painel.`, 'success')
     },
-    [notify],
+    [applyState, notify],
   )
 
   const removeHistoryEntry = useCallback(
-    (id: string): void => {
-      setHistory((previous) => previous.filter((entry) => entry.id !== id))
-      notify('Fechamento excluído do histórico.', 'success')
+    async (id: string): Promise<void> => {
+      if (!scopeKey) return
+      try {
+        setSaving(true)
+        await deleteMetaClosing(id)
+        const nextHistory = history.filter((entry) => entry.id !== id)
+        setHistory(nextHistory)
+        await cacheMetaHistory(scopeKey, nextHistory)
+        notify('Fechamento excluído do histórico.', 'success')
+      } catch (removeError) {
+        notify(
+          isOfflineError(removeError)
+            ? 'Sem conexão — o fechamento não foi excluído.'
+            : `Não foi possível excluir o fechamento: ${getErrorMessage(removeError)}`,
+          'error',
+        )
+      } finally {
+        setSaving(false)
+      }
     },
-    [notify],
+    [scopeKey, history, notify],
   )
 
   /** Zera apenas o painel atual (parâmetros e lançamentos); o histórico fica. */
-  const resetPanel = useCallback((): void => {
-    setMonthlyGoalInput('')
-    setSellersInput('1')
-    setConsideredDaysInput('22')
-    setDailyRevenue([])
+  const resetPanel = useCallback(async (): Promise<void> => {
+    if (!scopeKey) return
+    const next = defaultMetaState()
+    applyState(next)
     setClosingDate(localToday())
-    notify('Painel reiniciado — o histórico de fechamentos foi preservado.', 'success')
-  }, [notify])
-
-  const exportBackup = useCallback((): void => {
-    downloadMetaBackup(state, history, closingDate || localToday())
-    notify('Backup exportado.', 'success')
-  }, [state, history, closingDate, notify])
-
-  const importBackup = useCallback(
-    (text: string, mode: MetaRestoreMode): boolean => {
-      const backup = parseBackupText(text)
-      if (!backup) {
-        notify('Arquivo de backup inválido — selecione um .json gerado pelo app.', 'error')
-        return false
-      }
-      setMonthlyGoalInput(
-        backup.state.monthlyGoal > 0 ? formatAmountInput(backup.state.monthlyGoal) : '',
-      )
-      setSellersInput(String(backup.state.sellers))
-      setConsideredDaysInput(String(backup.state.consideredDays))
-      setDailyRevenue(backup.state.dailyRevenue)
-      setHistory(
-        mode === 'merge'
-          ? mergeHistoryByDate(history, backup.history)
-          : sortHistoryDesc(backup.history),
-      )
+    const nextSignature = stateSignature(next)
+    try {
+      setSaving(true)
+      await saveMetaPanel(scopeKey, next)
+      await cacheMetaPanel(scopeKey, next)
+      savedSignatureRef.current = nextSignature
+      saveErrorNotifiedRef.current = false
+      notify('Painel reiniciado — o histórico de fechamentos foi preservado.', 'success')
+    } catch (resetError) {
       notify(
-        mode === 'merge'
-          ? 'Backup restaurado — histórico mesclado por data.'
-          : 'Backup restaurado — dados substituídos.',
-        'success',
+        isOfflineError(resetError)
+          ? 'Sem conexão — o painel não foi reiniciado no banco.'
+          : `Não foi possível reiniciar o painel: ${getErrorMessage(resetError)}`,
+        'error',
       )
-      return true
-    },
-    [history, notify],
-  )
+    } finally {
+      setSaving(false)
+    }
+  }, [scopeKey, applyState, notify])
+
+  const reload = useCallback((): void => {
+    setReloadKey((current) => current + 1)
+  }, [])
 
   return {
     state,
@@ -261,7 +401,9 @@ export function useMetaCalculator({
     loadHistoryEntry,
     removeHistoryEntry,
     resetPanel,
-    exportBackup,
-    importBackup,
+    loading,
+    saving,
+    error,
+    reload,
   }
 }

@@ -8,7 +8,8 @@ import { parseNumberOrNull } from './utils'
 
 /** Arredonda para 2 casas decimais, evitando o erro de ponto flutuante clássico. */
 export function round2(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100
+  if (!Number.isFinite(value)) return 0
+  return Number(`${Math.round(Number(`${value}e2`))}e-2`)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -25,11 +26,19 @@ function positiveInt(value: unknown, fallback: number): number {
   return Math.max(1, Math.floor(value))
 }
 
-function sanitizeDailyRevenue(value: unknown): number[] {
+/** Normaliza uma lista de faturamentos diários vinda do armazenamento/banco. */
+export function sanitizeDailyRevenue(value: unknown): number[] {
   if (!Array.isArray(value)) return []
   return value
     .filter((item): item is number => typeof item === 'number' && Number.isFinite(item) && item >= 0)
     .map(round2)
+}
+
+/** Valida uma data de calendário no formato `YYYY-MM-DD` (rejeita 2026-02-31). */
+export function isValidDateString(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
 }
 
 /** Estado padrão do painel: sem meta, 1 vendedor, 22 dias e nenhum lançamento. */
@@ -37,7 +46,7 @@ export function defaultMetaState(): MetaState {
   return { monthlyGoal: 0, sellers: 1, consideredDays: 22, dailyRevenue: [] }
 }
 
-/** Normaliza um estado vindo do armazenamento (ou de um backup) para o contrato. */
+/** Normaliza um estado vindo do armazenamento para o contrato. */
 export function sanitizeMetaState(raw: unknown): MetaState {
   const base = defaultMetaState()
   if (!isRecord(raw)) return base
@@ -53,7 +62,7 @@ export function sanitizeMetaState(raw: unknown): MetaState {
 export function sanitizeHistoryEntry(raw: unknown): MetaHistoryEntry | null {
   if (!isRecord(raw)) return null
   const id = typeof raw.id === 'string' && raw.id.trim() !== '' ? raw.id : null
-  const date = typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : null
+  const date = typeof raw.date === 'string' && isValidDateString(raw.date) ? raw.date : null
   if (!id || !date) return null
   const state = sanitizeMetaState(raw)
   const createdAt =
@@ -84,24 +93,26 @@ export function mergeHistoryByDate(
 /** Formata um número para o campo de texto (pt-BR, 2 casas). */
 export function formatAmountInput(value: number): string {
   if (!Number.isFinite(value)) return ''
-  return value.toFixed(2).replace('.', ',')
+  return value.toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
 }
 
 /** Inteiro positivo digitado (vazio/inválido cai no fallback). */
 export function parsePositiveInt(raw: string, fallback: number): number {
-  const digits = raw.replace(/[^\d]/g, '')
-  if (digits === '') return fallback
-  const parsed = Number.parseInt(digits, 10)
-  return Number.isFinite(parsed) && parsed >= 1 ? parsed : fallback
+  const parsed = Number.parseFloat(raw.trim().replace(',', '.'))
+  return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : fallback
 }
 
 /**
  * Converte a digitação/colagem em uma lista de faturamentos diários.
- * Aceita múltiplos valores separados por quebra de linha, tabulação ou ponto e vírgula,
- * com formatação BRL ("R$ 1.500,00"). Valores inválidos são ignorados.
+ * Aceita múltiplos valores separados por quebra de linha, tabulação, ponto e vírgula
+ * ou vírgula seguida de espaço, com formatação BRL ("R$ 1.500,00").
+ * Valores inválidos são ignorados.
  */
 export function parseDailyRevenueBatch(raw: string): number[] {
-  const tokens = raw.split(/[\n\r\t;]+/)
+  const tokens = raw.split(/[\n\r\t;]+|,\s+/)
   const values: number[] = []
   for (const token of tokens) {
     if (token.trim() === '') continue

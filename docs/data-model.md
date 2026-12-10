@@ -9,7 +9,7 @@ Schema e regras de domínio. Fontes: `src/types/database.ts` (tipos) e o banco P
 
 ## Conjuntos de dados
 
-> Módulo de vendas (`/management`): **não usa tabelas** — meta e vendedores são informados no formulário e calculados em memória (`src/lib/salesMetrics.ts`, DTOs em `src/types/sales.ts`).
+> Módulo de Gestão (`/management`): **persistido no Supabase** — vendas em `sellers`/`sales_calculations`/`sales_records` e meta em `meta_panels`/`meta_closings`; o cálculo é derivado em memória (`src/lib/salesMetrics.ts`, `src/lib/metaMetrics.ts`).
 
 ### stores
 | coluna | tipo |
@@ -165,7 +165,36 @@ Schema e regras de domínio. Fontes: `src/types/database.ts` (tipos) e o banco P
 
 - Uma linha por vendedor lançado em cada consolidação; `percentage` guarda a participação individual daquela consolidação. `seller_name` é a **cópia** do nome no momento do lançamento — renomear o vendedor não altera o histórico.
 
-- **DDL**: `supabase/migrations/20261003000100_management_sales.sql` (tabelas + índices + RLS liberado para `authenticated`), `20261003000200_sellers_store.sql` (`sellers.store_id`), `20261003000300_sellers_unique_per_store.sql` (índice único por loja/ativos) e `20261003000400_management_rls.sql` (RLS por loja + auditoria). O schema real vive no Supabase — aplicar as migrations antes de usar a tela.
+### meta_panels (calculador de meta — painel atual)
+| coluna | tipo |
+| --- | --- |
+| store_id | uuid PK → `stores.id` (cascade) |
+| monthly_goal | numeric(14,2) default 0 (check `>= 0`) |
+| sellers | int default 1 (check `>= 1`) |
+| considered_days | int default 22 (check `>= 1`) |
+| daily_revenue | jsonb default `[]` (array de numbers) |
+| created_at / updated_at | timestamptz |
+| created_by / updated_by | uuid null → `auth.users.id` (trigger de auditoria) |
+
+- **Uma linha por loja** (`store_id` é a PK): o painel é o rascunho atual do ciclo. O cliente faz `upsert` por `store_id`; a leitura espelha em `localCache` e cai para o espelho **só em falha offline** (escrita exige rede).
+
+### meta_closings (calculador de meta — fechamentos diários)
+| coluna | tipo |
+| --- | --- |
+| id | uuid PK |
+| store_id | uuid → `stores.id` (cascade) |
+| closing_date | date (único por loja) |
+| monthly_goal | numeric(14,2) default 0 (check `>= 0`) |
+| sellers | int default 1 (check `>= 1`) |
+| considered_days | int default 22 (check `>= 1`) |
+| daily_revenue | jsonb default `[]` (array de numbers) |
+| created_at / updated_at | timestamptz |
+| created_by / updated_by | uuid null → `auth.users.id` (trigger de auditoria) |
+
+- **Um fechamento por loja/data** (`meta_closings_store_date_unique`): guardar o dia em `create`/`sum`/`replace`; excluir remove fisicamente (cascade natural). Índice `(store_id, closing_date desc)` para o histórico.
+- **RLS**: as duas tabelas usam `public.is_admin()` / `public.current_user_store_id()` — `admin` acessa todas as lojas; `gerente` somente a loja do perfil. A barreira é o banco; o filtro do cliente é conveniência.
+
+- **DDL**: `supabase/migrations/20261003000100_management_sales.sql` (tabelas + índices + RLS liberado para `authenticated`), `20261003000200_sellers_store.sql` (`sellers.store_id`), `20261003000300_sellers_unique_per_store.sql` (índice único por loja/ativos), `20261003000400_management_rls.sql` (RLS por loja + auditoria) e `20261003000600_meta_calculator.sql` (`meta_panels`/`meta_closings` + RLS/auditoria). O schema real vive no Supabase — aplicar as migrations antes de usar a tela.
 
 ## Regras de domínio
 

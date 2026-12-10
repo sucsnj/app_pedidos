@@ -1,140 +1,120 @@
-import type { MetaBackup, MetaHistoryEntry, MetaState } from '../types/meta'
-import {
-  defaultMetaState,
-  sanitizeHistoryEntry,
-  sanitizeMetaState,
-  sortHistoryDesc,
-} from './metaMetrics'
+import { supabase } from './supabase'
+import { sanitizeDailyRevenue, sanitizeHistoryEntry, sortHistoryDesc } from './metaMetrics'
+import type {
+  MetaClosing,
+  MetaClosingInsert,
+  MetaPanel,
+  MetaPanelInsert,
+  Recordish,
+} from '../types/database'
+import type { MetaHistoryEntry, MetaState } from '../types/meta'
 
-const STATE_PREFIX = 'pedidos:meta:state:'
-const HISTORY_PREFIX = 'pedidos:meta:history:'
-const GLOBAL_SCOPE = 'global'
-
-export interface MetaPanelData {
-  state: MetaState
-  history: MetaHistoryEntry[]
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-/** Escopo de armazenamento do painel — uma meta por loja (sem loja = global). */
-export function metaScopeKey(storeId: string | null | undefined): string {
-  const trimmed = storeId?.trim() ?? ''
-  return trimmed === '' ? GLOBAL_SCOPE : trimmed
-}
-
-/** Lê o painel (estado + histórico) da loja do navegador. */
-export function loadMetaPanel(storeId: string | null | undefined): MetaPanelData {
-  const scope = metaScopeKey(storeId)
-  let state = defaultMetaState()
-  let history: MetaHistoryEntry[] = []
-
-  try {
-    const rawState = window.localStorage.getItem(STATE_PREFIX + scope)
-    if (rawState) state = sanitizeMetaState(JSON.parse(rawState))
-  } catch {
-    state = defaultMetaState()
-  }
-
-  try {
-    const rawHistory = window.localStorage.getItem(HISTORY_PREFIX + scope)
-    if (rawHistory) {
-      const parsed: unknown = JSON.parse(rawHistory)
-      if (Array.isArray(parsed)) {
-        history = parsed
-          .map(sanitizeHistoryEntry)
-          .filter((entry): entry is MetaHistoryEntry => entry !== null)
-      }
-    }
-  } catch {
-    history = []
-  }
-
-  return { state, history: sortHistoryDesc(history) }
-}
-
-/** Grava o painel (estado + histórico) da loja do navegador. */
-export function saveMetaPanel(
-  storeId: string | null | undefined,
-  data: MetaPanelData,
-): void {
-  const scope = metaScopeKey(storeId)
-  try {
-    window.localStorage.setItem(STATE_PREFIX + scope, JSON.stringify(data.state))
-    window.localStorage.setItem(HISTORY_PREFIX + scope, JSON.stringify(data.history))
-  } catch {
-    // Sem storage disponível (modo privado) — segue sem persistir.
+function panelState(row: MetaPanel): MetaState {
+  return {
+    monthlyGoal: Number(row.monthly_goal) || 0,
+    sellers: Math.max(1, Math.floor(Number(row.sellers) || 1)),
+    consideredDays: Math.max(1, Math.floor(Number(row.considered_days) || 22)),
+    dailyRevenue: sanitizeDailyRevenue(row.daily_revenue),
   }
 }
 
-/** Nome do arquivo de backup de um dia. */
-export function backupFileName(date: string): string {
-  return `backup-meta-${date}.json`
+function closingEntry(row: MetaClosing): MetaHistoryEntry | null {
+  return sanitizeHistoryEntry({
+    id: row.id,
+    date: row.closing_date,
+    monthlyGoal: Number(row.monthly_goal) || 0,
+    sellers: Number(row.sellers) || 1,
+    consideredDays: Number(row.considered_days) || 22,
+    dailyRevenue: sanitizeDailyRevenue(row.daily_revenue),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  })
+}
+
+/** Lê o painel atual da loja; `null` quando a loja ainda não tem painel salvo. */
+export async function fetchMetaPanel(storeId: string): Promise<MetaState | null> {
+  const { data, error } = await supabase
+    .from('meta_panels')
+    .select('*')
+    .eq('store_id', storeId)
+    .maybeSingle()
+  if (error) throw error
+  return data ? panelState(data) : null
+}
+
+/** Grava (upsert) o painel atual da loja. */
+export async function saveMetaPanel(
+  storeId: string,
+  state: MetaState,
+): Promise<void> {
+  const payload: Recordish<MetaPanelInsert> = {
+    store_id: storeId,
+    monthly_goal: state.monthlyGoal,
+    sellers: state.sellers,
+    considered_days: state.consideredDays,
+    daily_revenue: state.dailyRevenue,
+  }
+  const { error } = await supabase
+    .from('meta_panels')
+    .upsert(payload, { onConflict: 'store_id' })
+  if (error) throw error
+}
+
+/** Histórico de fechamentos da loja (mais recente primeiro). */
+export async function fetchMetaHistory(
+  storeId: string,
+  limit = 120,
+): Promise<MetaHistoryEntry[]> {
+  const { data, error } = await supabase
+    .from('meta_closings')
+    .select('*')
+    .eq('store_id', storeId)
+    .order('closing_date', { ascending: false })
+    .limit(limit)
+  if (error) throw error
+  const entries = data
+    .map(closingEntry)
+    .filter((entry): entry is MetaHistoryEntry => entry !== null)
+  return sortHistoryDesc(entries)
+}
+
+export interface MetaClosingInput {
+  date: string
+  monthlyGoal: number
+  sellers: number
+  consideredDays: number
+  dailyRevenue: number[]
 }
 
 /**
- * Monta e dispara o download do backup (estado atual + histórico completo).
- * Retorna o payload gerado mesmo quando o download não está disponível.
+ * Grava (upsert por loja + data) um fechamento diário e devolve o registro
+ * persistido (com o `id`/timestamps do banco).
  */
-export function downloadMetaBackup(
-  state: MetaState,
-  history: MetaHistoryEntry[],
-  date: string,
-): MetaBackup {
-  const backup: MetaBackup = {
-    app: 'pedidos-meta',
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    state,
-    history: sortHistoryDesc(history),
+export async function saveMetaClosing(
+  storeId: string,
+  input: MetaClosingInput,
+): Promise<MetaHistoryEntry> {
+  const payload: Recordish<MetaClosingInsert> = {
+    store_id: storeId,
+    closing_date: input.date,
+    monthly_goal: input.monthlyGoal,
+    sellers: input.sellers,
+    considered_days: input.consideredDays,
+    daily_revenue: input.dailyRevenue,
   }
-
-  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
-    return backup
-  }
-
-  try {
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = backupFileName(date)
-    document.body.appendChild(anchor)
-    anchor.click()
-    anchor.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 0)
-  } catch {
-    // Ambiente sem download (ex.: testes) — o payload ainda é retornado.
-  }
-
-  return backup
+  const { data, error } = await supabase
+    .from('meta_closings')
+    .upsert(payload, { onConflict: 'store_id,closing_date' })
+    .select()
+    .single()
+  if (error) throw error
+  const entry = closingEntry(data)
+  if (!entry) throw new Error('O fechamento salvo veio com data inválida.')
+  return entry
 }
 
-/** Lê o conteúdo de um backup `.json`; devolve `null` quando o formato é inválido. */
-export function parseBackupText(text: string): MetaBackup | null {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(text)
-  } catch {
-    return null
-  }
-  if (!isRecord(parsed)) return null
-  const stateRecord = isRecord(parsed.state) ? parsed.state : null
-  if (!stateRecord) return null
-
-  const historySource = Array.isArray(parsed.history) ? parsed.history : []
-  const history = historySource
-    .map(sanitizeHistoryEntry)
-    .filter((entry): entry is MetaHistoryEntry => entry !== null)
-
-  return {
-    app: typeof parsed.app === 'string' ? parsed.app : 'pedidos-meta',
-    version: typeof parsed.version === 'number' ? parsed.version : 1,
-    exportedAt:
-      typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
-    state: sanitizeMetaState(stateRecord),
-    history: sortHistoryDesc(history),
-  }
+/** Exclui um fechamento diário do histórico da loja. */
+export async function deleteMetaClosing(id: string): Promise<void> {
+  const { error } = await supabase.from('meta_closings').delete().eq('id', id)
+  if (error) throw error
 }

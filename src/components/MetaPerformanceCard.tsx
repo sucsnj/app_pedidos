@@ -19,28 +19,31 @@ interface MetaPerformanceCardProps {
 
 /** Estatísticas de desempenho e projeção de fechamento do ciclo. */
 export function MetaPerformanceCard({ state, metrics }: MetaPerformanceCardProps) {
+  const hasGoal = state.monthlyGoal > 0
   const variation = metrics.variation
-  const variationStyle =
-    variation.direction === 'improvement'
+  const variationStyle = !hasGoal
+    ? { box: 'border-gray-200 bg-gray-50', chip: 'bg-gray-100 text-gray-600', icon: Minus }
+    : variation.direction === 'improvement'
       ? { box: 'border-emerald-200 bg-emerald-50', chip: 'bg-emerald-100 text-emerald-700', icon: TrendingDown }
       : variation.direction === 'pressure'
         ? { box: 'border-amber-200 bg-amber-50', chip: 'bg-amber-100 text-amber-700', icon: TrendingUp }
         : { box: 'border-gray-200 bg-gray-50', chip: 'bg-gray-100 text-gray-600', icon: Minus }
-  const variationLabel =
-    variation.direction === 'improvement'
+  const variationLabel = !hasGoal
+    ? 'Sem meta definida'
+    : variation.direction === 'improvement'
       ? 'Desempenho Acima da Meta'
       : variation.direction === 'pressure'
         ? 'Aumento de Pressão'
         : 'No Ritmo'
-  const variationDetail =
-    variation.direction === 'improvement'
+  const variationDetail = !hasGoal
+    ? 'Informe a meta mensal para acompanhar o ritmo e a projeção.'
+    : variation.direction === 'improvement'
       ? `${formatCurrency(Math.abs(variation.difference))}/dia a menos de exigência`
       : variation.direction === 'pressure'
         ? `${formatCurrency(variation.difference)}/dia a mais de exigência`
         : 'Exigência mantida conforme o planejado'
   const VariationIcon = variationStyle.icon
 
-  const hasGoal = state.monthlyGoal > 0
   const projectionHint = !hasGoal
     ? 'Defina a meta mensal'
     : metrics.projectedDifference > 0
@@ -68,8 +71,9 @@ export function MetaPerformanceCard({ state, metrics }: MetaPerformanceCardProps
           </div>
         </div>
         <span className={`rounded-lg px-2 py-0.5 text-xs font-extrabold tabular-nums ${variationStyle.chip}`}>
-          {variation.difference > 0 ? '+' : variation.difference < 0 ? '−' : ''}
-          {formatCurrency(Math.abs(variation.difference))}/dia
+          {!hasGoal
+            ? '—'
+            : `${variation.difference > 0 ? '+' : variation.difference < 0 ? '−' : ''}${formatCurrency(Math.abs(variation.difference))}/dia`}
         </span>
       </div>
 
@@ -90,10 +94,10 @@ export function MetaPerformanceCard({ state, metrics }: MetaPerformanceCardProps
         />
         <MetaStatTile
           label="Taxa de aproveitamento"
-          value={formatPercentage(metrics.successRate)}
-          hint={`${metrics.daysMeetingGoal} de ${metrics.daysLogged} dia(s) bateram a meta`}
+          value={hasGoal ? formatPercentage(metrics.successRate) : '—'}
+          hint={hasGoal ? `${metrics.daysMeetingGoal} de ${metrics.daysLogged} dia(s) bateram a meta` : 'Defina a meta mensal'}
           icon={<CalendarCheck className="h-4 w-4" />}
-          tone={metrics.successRate >= 80 ? 'emerald' : metrics.successRate >= 50 ? 'amber' : 'gray'}
+          tone={!hasGoal ? 'gray' : metrics.successRate >= 80 ? 'emerald' : metrics.successRate >= 50 ? 'amber' : 'gray'}
         />
         <MetaStatTile
           label="Média diária por vendedor"
