@@ -2,6 +2,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ConfirmProvider } from '../../src/components/ConfirmDialog'
 import { MetaHistoryCard } from '../../src/components/MetaHistoryCard'
 import type { MetaHistoryEntry } from '../../src/types/meta'
 
@@ -43,16 +44,18 @@ afterEach(() => {
 async function render(historyEntry: MetaHistoryEntry) {
   await act(async () => {
     root.render(
-      <MetaHistoryCard
-        history={[historyEntry]}
-        closingDate="2026-10-01"
-        hasClosingForDate
-        canSave
-        onClosingDateChange={vi.fn()}
-        onSaveDay={vi.fn()}
-        onLoadEntry={vi.fn()}
-        onDeleteEntry={vi.fn()}
-      />,
+      <ConfirmProvider>
+        <MetaHistoryCard
+          history={[historyEntry]}
+          closingDate="2026-10-01"
+          hasClosingForDate
+          canSave
+          onClosingDateChange={vi.fn()}
+          onSaveDay={vi.fn()}
+          onLoadEntry={vi.fn()}
+          onDeleteEntry={vi.fn()}
+        />
+      </ConfirmProvider>,
     )
   })
 }

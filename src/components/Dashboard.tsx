@@ -11,6 +11,7 @@ import { discardPending, flushQueue } from '../lib/offlineQueue'
 import { getErrorMessage } from '../lib/utils'
 import { AppHeader } from './AppHeader'
 import { AppNav } from './AppNav'
+import { useConfirm } from './ConfirmDialog'
 import { FlashToast } from './FlashToast'
 import { MobileStatusBar } from './MobileStatusBar'
 import { OfflineBanner } from './OfflineBanner'
@@ -41,6 +42,7 @@ function readStoredTab(): TabId {
 }
 
 export function Dashboard({ profile, isAdmin, currentUserId }: DashboardProps) {
+  const confirm = useConfirm()
   const [tab, setTabState] = useState<TabId>(readStoredTab)
   const setTab = useCallback((next: TabId) => {
     setTabState(next)
@@ -160,18 +162,23 @@ export function Dashboard({ profile, isAdmin, currentUserId }: DashboardProps) {
     }
   }, [notify, refreshCurrentOrder, refresh])
 
-  const discardPendingChanges = useCallback((): void => {
-    const confirmed = window.confirm(
-      'Descartar as alterações pendentes? Elas serão perdidas e não chegarão ao servidor.',
-    )
+  const discardPendingChanges = useCallback(async (): Promise<void> => {
+    const confirmed = await confirm({
+      title: 'Descartar alterações',
+      message:
+        'Descartar as alterações pendentes? Elas serão perdidas e não chegarão ao servidor.',
+      confirmLabel: 'Descartar',
+      tone: 'danger',
+    })
     if (!confirmed) return
-    void discardPending()
-      .then((count) => {
-        if (count > 0) notify('Alterações pendentes descartadas.', 'success')
-        void refresh()
-      })
-      .catch((err) => notify(getErrorMessage(err), 'error'))
-  }, [notify, refresh])
+    try {
+      const count = await discardPending()
+      if (count > 0) notify('Alterações pendentes descartadas.', 'success')
+      void refresh()
+    } catch (err) {
+      notify(getErrorMessage(err), 'error')
+    }
+  }, [notify, refresh, confirm])
 
   const wasOfflineRef = useRef(false)
   useEffect(() => {
@@ -235,7 +242,7 @@ export function Dashboard({ profile, isAdmin, currentUserId }: DashboardProps) {
         pending={pending}
         syncing={syncing}
         onSync={() => void syncPending()}
-        onDiscard={discardPendingChanges}
+        onDiscard={() => void discardPendingChanges()}
       />
       <AppHeader
         stores={catalog.stores}

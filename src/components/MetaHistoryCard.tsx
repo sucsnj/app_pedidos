@@ -9,6 +9,7 @@ import { calculateMetaMetrics } from '../lib/metaMetrics'
 import { formatCurrency, formatDate, formatPercentage } from '../lib/utils'
 import { inputClass } from './ui'
 import { CollapsibleCard } from './CollapsibleCard'
+import { useConfirm } from './ConfirmDialog'
 import type { MetaHistoryEntry } from '../types/meta'
 
 interface MetaHistoryCardProps {
@@ -39,18 +40,25 @@ export function MetaHistoryCard({
   onLoadEntry,
   onDeleteEntry,
 }: MetaHistoryCardProps) {
-  const handleLoad = (entry: MetaHistoryEntry) => {
-    const confirmed = window.confirm(
-      `Carregar o fechamento de ${formatDate(new Date(`${entry.date}T12:00:00`))} no painel? Os lançamentos atuais serão substituídos.`,
-    )
+  const confirm = useConfirm()
+
+  const handleLoad = async (entry: MetaHistoryEntry) => {
+    const confirmed = await confirm({
+      title: 'Carregar fechamento',
+      message: `Carregar o fechamento de ${formatDate(new Date(`${entry.date}T12:00:00`))} no painel? Os lançamentos atuais serão substituídos.`,
+      confirmLabel: 'Carregar',
+    })
     if (confirmed) onLoadEntry(entry)
   }
 
-  const handleDelete = (entry: MetaHistoryEntry) => {
-    const confirmed = window.confirm(
-      `Excluir o fechamento de ${formatDate(new Date(`${entry.date}T12:00:00`))} do histórico?`,
-    )
-    if (confirmed) void onDeleteEntry(entry.id)
+  const handleDelete = async (entry: MetaHistoryEntry) => {
+    const confirmed = await confirm({
+      title: 'Excluir fechamento',
+      message: `Excluir o fechamento de ${formatDate(new Date(`${entry.date}T12:00:00`))} do histórico?`,
+      confirmLabel: 'Excluir',
+      tone: 'danger',
+    })
+    if (confirmed) await onDeleteEntry(entry.id)
   }
 
   return (
@@ -164,14 +172,14 @@ export function MetaHistoryCard({
                     <div className="mt-3 flex flex-wrap gap-2">
                       <button
                         type="button"
-                        onClick={() => handleLoad(entry)}
+                        onClick={() => void handleLoad(entry)}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-wine-100 px-2.5 py-1.5 text-xs font-semibold text-wine-700 transition hover:bg-wine-200 active:scale-95"
                       >
                         <FolderOpen className="h-3.5 w-3.5" /> Carregar no painel
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleDelete(entry)}
+                        onClick={() => void handleDelete(entry)}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-100 active:scale-95"
                       >
                         <Trash2 className="h-3.5 w-3.5" /> Excluir

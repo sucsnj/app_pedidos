@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { useMetaCalculator } from '../hooks/useMetaCalculator'
+import { useConfirm } from './ConfirmDialog'
 import { MetaDailyEntriesCard } from './MetaDailyEntriesCard'
 import { MetaHistoryCard } from './MetaHistoryCard'
 import { MetaIndicatorsCard } from './MetaIndicatorsCard'
@@ -16,20 +17,29 @@ interface MetaBoardProps {
 
 /** Conteúdo da aba Meta do `/management`: calculador de meta e fechamentos. */
 export function MetaBoard({ storeId, ready, notify }: MetaBoardProps) {
+  const confirm = useConfirm()
   const meta = useMetaCalculator({ storeId, ready, notify })
 
   const handleSaveDay = useCallback(async () => {
     let mode: MetaSaveMode = 'create'
     if (meta.historyForClosingDate) {
-      const sum = window.confirm(
-        'Já existe um fechamento para esta data.\n\nOK = Somar os lançamentos atuais aos guardados\nCancelar = ver opção de substituir',
-      )
+      const sum = await confirm({
+        title: 'Fechamento já existe',
+        message:
+          'Já existe um fechamento para esta data. Somar os lançamentos atuais aos guardados?',
+        confirmLabel: 'Somar',
+        cancelLabel: 'Substituir',
+      })
       if (sum) {
         mode = 'sum'
       } else {
-        const replace = window.confirm(
-          'Substituir o fechamento guardado pelos lançamentos atuais?\n\nOK = Substituir\nCancelar = Não salvar',
-        )
+        const replace = await confirm({
+          title: 'Substituir fechamento',
+          message: 'Substituir o fechamento guardado pelos lançamentos atuais?',
+          confirmLabel: 'Substituir',
+          cancelLabel: 'Não salvar',
+          tone: 'danger',
+        })
         if (!replace) return
         mode = 'replace'
       }
@@ -39,19 +49,27 @@ export function MetaBoard({ storeId, ready, notify }: MetaBoardProps) {
     if (!saved) return
 
     if (meta.dailyRevenue.length > 0) {
-      const clear = window.confirm(
-        'Fechamento guardado!\n\nDeseja limpar os lançamentos atuais para iniciar o próximo ciclo?\nOK = Limpar\nCancelar = Manter',
-      )
+      const clear = await confirm({
+        title: 'Fechamento guardado',
+        message:
+          'Deseja limpar os lançamentos atuais para iniciar o próximo ciclo?',
+        confirmLabel: 'Limpar',
+        cancelLabel: 'Manter',
+      })
       if (clear) meta.clearDailyRevenue()
     }
-  }, [meta])
+  }, [meta, confirm])
 
-  const handleReset = useCallback(() => {
-    const confirmed = window.confirm(
-      'Resetar os parâmetros e lançamentos do painel? O histórico de fechamentos será preservado.',
-    )
-    if (confirmed) void meta.resetPanel()
-  }, [meta])
+  const handleReset = useCallback(async () => {
+    const confirmed = await confirm({
+      title: 'Resetar painel',
+      message:
+        'Resetar os parâmetros e lançamentos do painel? O histórico de fechamentos será preservado.',
+      confirmLabel: 'Resetar',
+      tone: 'danger',
+    })
+    if (confirmed) await meta.resetPanel()
+  }, [meta, confirm])
 
   if (!ready) {
     return (

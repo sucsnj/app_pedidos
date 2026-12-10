@@ -5,6 +5,7 @@ import { sanitizeAmountInput } from '../lib/metaMetrics'
 import { formatCurrency } from '../lib/utils'
 import { EmptyState, IconButton, inputClass } from './ui'
 import { CollapsibleCard } from './CollapsibleCard'
+import { useConfirm } from './ConfirmDialog'
 
 interface MetaDailyEntriesCardProps {
   entries: number[]
@@ -22,6 +23,7 @@ export function MetaDailyEntriesCard({
   onRemove,
   onClear,
 }: MetaDailyEntriesCardProps) {
+  const confirm = useConfirm()
   const [input, setInput] = useState('')
 
   const commit = (raw: string) => {
@@ -45,10 +47,14 @@ export function MetaDailyEntriesCard({
     if (added > 0) setInput('')
   }
 
-  const handleClear = () => {
-    const confirmed = window.confirm(
-      'Limpar todos os lançamentos do painel? O histórico de fechamentos é preservado.',
-    )
+  const handleClear = async () => {
+    const confirmed = await confirm({
+      title: 'Limpar lançamentos',
+      message:
+        'Limpar todos os lançamentos do painel? O histórico de fechamentos é preservado.',
+      confirmLabel: 'Limpar',
+      tone: 'danger',
+    })
     if (confirmed) onClear()
   }
 
@@ -101,7 +107,7 @@ export function MetaDailyEntriesCard({
             </span>
             <button
               type="button"
-              onClick={handleClear}
+              onClick={() => void handleClear()}
               aria-label="Limpar lançamentos"
               className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 px-2.5 py-1.5 text-xs font-semibold text-gray-700 transition hover:bg-gray-200 active:scale-95"
             >

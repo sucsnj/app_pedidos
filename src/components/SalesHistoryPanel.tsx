@@ -2,6 +2,7 @@ import { History, Trash2 } from 'lucide-react'
 import { formatCurrency, formatDate, formatPercentage } from '../lib/utils'
 import { percentageOf } from '../lib/salesMetrics'
 import { CollapsibleCard } from './CollapsibleCard'
+import { useConfirm } from './ConfirmDialog'
 import type { SalesCalculation, Store } from '../types/database'
 
 interface SalesHistoryPanelProps {
@@ -36,7 +37,19 @@ export function SalesHistoryPanel({
   onLoad,
   onDelete,
 }: SalesHistoryPanelProps) {
+  const confirm = useConfirm()
   const total = history.reduce((sum, entry) => sum + Number(entry.total_sold), 0)
+
+  const handleDelete = async (id: string) => {
+    const confirmed = await confirm({
+      title: 'Excluir lançamento',
+      message:
+        'Excluir este lançamento do histórico? As vendas vinculadas também serão removidas.',
+      confirmLabel: 'Excluir',
+      tone: 'danger',
+    })
+    if (confirmed) await onDelete(id)
+  }
 
   return (
     <CollapsibleCard
@@ -130,12 +143,7 @@ export function SalesHistoryPanel({
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    const confirmed = window.confirm(
-                      'Excluir este lançamento do histórico? As vendas vinculadas também serão removidas.',
-                    )
-                    if (confirmed) void onDelete(entry.id)
-                  }}
+                  onClick={() => void handleDelete(entry.id)}
                   aria-label={`Excluir lançamento de ${entry.reference_date}`}
                   className="my-1 mr-1 inline-flex w-9 shrink-0 items-center justify-center self-stretch rounded-lg text-gray-500 transition hover:bg-red-50 hover:text-red-600 active:scale-95"
                 >

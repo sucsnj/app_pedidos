@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import type { Profile } from '../types/database'
 import { APP_SECTIONS, DEFAULT_SECTION_PATH, MANAGEMENT_PATH, ORDERS_PATH } from '../lib/sections'
 import type { AppSection } from '../lib/sections'
+import { ConfirmProvider } from './ConfirmDialog'
 import { Dashboard } from './Dashboard'
 import { ManagementScreen } from './ManagementScreen'
 import { SectionPlaceholder } from './SectionPlaceholder'
@@ -58,14 +59,16 @@ export function AppShell({
   }
 
   return (
-    <div className="min-h-screen bg-shell text-gray-900">
-      <TopNav userName={userName} isAdmin={isAdmin} onSignOut={onSignOut} />
-      <Routes>
-        {APP_SECTIONS.map((section) => (
-          <Route key={section.path} path={section.path} element={renderSection(section)} />
-        ))}
-        <Route path="*" element={<Navigate to={DEFAULT_SECTION_PATH} replace />} />
-      </Routes>
-    </div>
+    <ConfirmProvider>
+      <div className="min-h-screen bg-shell text-gray-900">
+        <TopNav userName={userName} isAdmin={isAdmin} onSignOut={onSignOut} />
+        <Routes>
+          {APP_SECTIONS.map((section) => (
+            <Route key={section.path} path={section.path} element={renderSection(section)} />
+          ))}
+          <Route path="*" element={<Navigate to={DEFAULT_SECTION_PATH} replace />} />
+        </Routes>
+      </div>
+    </ConfirmProvider>
   )
 }

@@ -2,6 +2,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ConfirmProvider } from '../../src/components/ConfirmDialog'
 import { ManagementScreen } from '../../src/components/ManagementScreen'
 import { createSeller, deactivateSeller, deleteCalculation, fetchHistory, fetchSalesRecords, fetchSellers, recordSales } from '../../src/lib/salesStore'
 
@@ -128,10 +129,29 @@ async function settle() {
   })
 }
 
+function Screen(props: Parameters<typeof ManagementScreen>[0]) {
+  return (
+    <ConfirmProvider>
+      <ManagementScreen {...props} />
+    </ConfirmProvider>
+  )
+}
+
+async function answerConfirm(accept: boolean) {
+  const button = container.querySelector<HTMLButtonElement>(
+    accept ? '[data-confirm-accept]' : '[data-confirm-cancel]',
+  )
+  if (!button) throw new Error('diálogo de confirmação não encontrado')
+  await act(async () => {
+    button.click()
+  })
+  await settle()
+}
+
 describe('ManagementScreen — digitação do valor do vendedor', () => {
   it('aceita "3289,49" e limpa o erro de validação', async () => {
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     const valueInput = inputByLabel('Valor de Ana Souza')
@@ -144,7 +164,7 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
 
   it('aceita "3289.49" e "3.289,49"', async () => {
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     const valueInput = inputByLabel('Valor de Ana Souza')
@@ -157,7 +177,7 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
 
   it('não acusa erro enquanto o valor está em branco', async () => {
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     expect(screenText()).not.toContain('Erro 400')
@@ -165,7 +185,7 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
 
   it('mostra o erro 400 somente ao clicar em "Registrar vendas"', async () => {
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     expect(screenText()).not.toContain('Erro 400')
@@ -189,10 +209,8 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
   })
 
   it('pede confirmação ao registrar com vendedor em 0,00', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
-
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     await type(inputByLabel('Meta de vendas'), '50000')
@@ -208,17 +226,14 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
       registerButton.click()
     })
 
-    const messages = confirmSpy.mock.calls.map((call) => String(call[0]))
-    expect(messages.some((message) => message.includes('0,00'))).toBe(true)
+    expect(screenText()).toContain('0,00')
+    await answerConfirm(true)
     expect(recordSales).toHaveBeenCalled()
-    confirmSpy.mockRestore()
   })
 
   it('cancela o registro quando o usuário recusa a confirmação de 0,00', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
-
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     await type(inputByLabel('Meta de vendas'), '50000')
@@ -233,15 +248,13 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
       registerButton.click()
     })
 
+    await answerConfirm(false)
     expect(recordSales).not.toHaveBeenCalled()
-    confirmSpy.mockRestore()
   })
 
   it('troca "Registrar vendas" por "Novas vendas" após registrar e limpa os valores', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
-
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     await type(inputByLabel('Valor de Ana Souza'), '3289,49')
@@ -255,6 +268,7 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     await act(async () => {
       registerButton.click()
     })
+    await answerConfirm(true)
 
     expect(inputByLabel('Valor de Ana Souza').value).toBe('3289,49')
     // os dois botões coexistem, lado a lado, nos dois lugares da tela
@@ -272,14 +286,11 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
 
     expect(inputByLabel('Valor de Ana Souza').value).toBe('')
     expect(inputByLabel('Valor de Bruno Lima').value).toBe('')
-    confirmSpy.mockRestore()
   })
 
   it('mantém "Registrar vendas" habilitado depois do registro', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
-
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     await type(inputByLabel('Valor de Ana Souza'), '3289,49')
@@ -293,17 +304,16 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     await act(async () => {
       registerButton.click()
     })
+    await answerConfirm(true)
 
     const buttons = Array.from(container.querySelectorAll('button')).filter((button) =>
       button.textContent?.includes('Registrar vendas'),
     )
     expect(buttons.length).toBeGreaterThanOrEqual(2)
     expect(buttons.every((button) => !(button as HTMLButtonElement).disabled)).toBe(true)
-    confirmSpy.mockRestore()
   })
 
   it('revela o card de histórico ao registrar e o de vendedores ao limpar', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const scrolled: string[] = []
     const original = Element.prototype.scrollIntoView
     Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
@@ -312,7 +322,7 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
 
     try {
       await act(async () => {
-        root.render(<ManagementScreen />)
+        root.render(<Screen />)
       })
 
       await type(inputByLabel('Meta de vendas'), '50000')
@@ -343,13 +353,12 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
       expect(inputByLabel('Valor de Ana Souza').value).toBe('')
     } finally {
       Element.prototype.scrollIntoView = original
-      confirmSpy.mockRestore()
     }
   })
 
   it('mostra o rodapé e as ações de vendas só na aba Vendas', async () => {
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     await type(inputByLabel('Valor de Ana Souza'), '3289,49')
@@ -379,7 +388,7 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
 
   it('desabilita "Registrar vendas" quando todos os vendedores estão vazios ou em 0', async () => {
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     await type(inputByLabel('Valor de Ana Souza'), '0,00')
@@ -419,7 +428,7 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     ])
 
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     const historyButton = container.querySelector<HTMLButtonElement>(
@@ -438,10 +447,9 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
 
   it('exclui um lançamento do histórico', async () => {
     vi.mocked(fetchHistory).mockResolvedValue([historyEntry])
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
 
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     const deleteButton = container.querySelector<HTMLButtonElement>(
@@ -452,15 +460,14 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     await act(async () => {
       deleteButton.click()
     })
+    await answerConfirm(true)
 
-    expect(confirmSpy).toHaveBeenCalled()
     expect(deleteCalculation).toHaveBeenCalledWith('calc-1')
-    confirmSpy.mockRestore()
   })
 
   it('mostra o seletor de loja para o admin e a loja fixa para o gerente', async () => {
     await act(async () => {
-      root.render(<ManagementScreen isAdmin userId="user-1" />)
+      root.render(<Screen isAdmin userId="user-1" />)
     })
 
     const select = container.querySelector<HTMLSelectElement>(
@@ -474,7 +481,7 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     })
     root = createRoot(container)
     await act(async () => {
-      root.render(<ManagementScreen userId="user-1" preferredStoreId="store-1" />)
+      root.render(<Screen userId="user-1" preferredStoreId="store-1" />)
     })
 
     expect(container.querySelector('[aria-label="Selecionar loja"]')).toBeNull()
@@ -482,10 +489,8 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
   })
 
   it('permite vendedor com 0,00 e avisa o usuário', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
-
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     await type(inputByLabel('Valor de Ana Souza'), '0,00')
@@ -504,18 +509,19 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     await act(async () => {
       registerButton.click()
     })
+    await answerConfirm(true)
+    await answerConfirm(true)
 
     // 0,00 é gravado como venda do período (sem bloqueio)
     expect(recordSales).toHaveBeenCalled()
     const items = vi.mocked(recordSales).mock.calls[0][0].items
     expect(items).toHaveLength(2)
     expect(items.find((item) => item.sellerName === 'Ana Souza')?.amount).toBe(0)
-    confirmSpy.mockRestore()
   })
 
   it('possui as abas Vendas e Meta, com o calculador de meta', async () => {
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     const tabs = Array.from(container.querySelectorAll('nav button'))
@@ -541,7 +547,7 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
 
   it('recarrega vendedores e histórico ao trocar de loja', async () => {
     await act(async () => {
-      root.render(<ManagementScreen isAdmin userId="user-1" preferredStoreId="store-1" />)
+      root.render(<Screen isAdmin userId="user-1" preferredStoreId="store-1" />)
     })
 
     expect(fetchSellers).toHaveBeenCalledWith('store-1')
@@ -567,7 +573,7 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
 
   it('vincula o vendedor e o histórico à loja selecionada', async () => {
     await act(async () => {
-      root.render(<ManagementScreen isAdmin userId="user-1" preferredStoreId="store-1" />)
+      root.render(<Screen isAdmin userId="user-1" preferredStoreId="store-1" />)
     })
 
     expect(fetchSellers).toHaveBeenCalledWith('store-1')
@@ -596,7 +602,7 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     vi.mocked(fetchHistory).mockResolvedValue([historyEntry])
 
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     const text = screenText()
@@ -610,7 +616,7 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
 
   it('colapsa o card e mantém o estado ao remontar a tela', async () => {
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     const collapseButton = container.querySelector<HTMLButtonElement>(
@@ -630,7 +636,7 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     })
     root = createRoot(container)
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     expect(container.querySelector('[aria-label="Meta de vendas"]')).toBeNull()
@@ -640,10 +646,8 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
   })
 
   it('pede confirmação antes de excluir um vendedor', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
-
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     const removeButton = container.querySelector<HTMLButtonElement>(
@@ -654,15 +658,14 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     await act(async () => {
       removeButton.click()
     })
+    await answerConfirm(false)
 
-    expect(confirmSpy).toHaveBeenCalled()
     expect(deactivateSeller).not.toHaveBeenCalled()
-    confirmSpy.mockRestore()
   })
 
   it('limpa os valores digitados dos vendedores', async () => {
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     const valueInput = inputByLabel('Valor de Ana Souza')
@@ -682,10 +685,8 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
   })
 
   it('pede confirmação ao registrar sem meta informada', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
-
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     await type(inputByLabel('Valor de Ana Souza'), '3289,49')
@@ -699,17 +700,14 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     await act(async () => {
       registerButton.click()
     })
+    await answerConfirm(false)
 
-    expect(confirmSpy).toHaveBeenCalled()
     expect(recordSales).not.toHaveBeenCalled()
-    confirmSpy.mockRestore()
   })
 
   it('registra sem meta quando o usuário confirma', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
-
     await act(async () => {
-      root.render(<ManagementScreen />)
+      root.render(<Screen />)
     })
 
     await type(inputByLabel('Valor de Ana Souza'), '3289,49')
@@ -723,10 +721,9 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     await act(async () => {
       registerButton.click()
     })
+    await answerConfirm(true)
 
-    expect(confirmSpy).toHaveBeenCalled()
     expect(recordSales).toHaveBeenCalled()
-    confirmSpy.mockRestore()
   })
 })
 

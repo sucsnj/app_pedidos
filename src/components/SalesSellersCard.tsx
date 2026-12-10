@@ -4,6 +4,7 @@ import type { Seller } from '../types/database'
 import { formatCurrency, parseNumberOrNull } from '../lib/utils'
 import { inputClass } from './ui'
 import { CollapsibleCard } from './CollapsibleCard'
+import { useConfirm } from './ConfirmDialog'
 
 interface SalesSellersCardProps {
   sellers: Seller[]
@@ -30,6 +31,7 @@ export function SalesSellersCard({
   onValueChange,
   onClearValues,
 }: SalesSellersCardProps) {
+  const confirm = useConfirm()
   const [name, setName] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingName, setEditingName] = useState('')
@@ -56,9 +58,12 @@ export function SalesSellersCard({
   }
 
   const handleRemove = async (seller: Seller) => {
-    const confirmed = window.confirm(
-      `Desativar o vendedor "${seller.name}"? Ele deixa de aparecer na lista, mas o histórico e os lançamentos já registrados são preservados.`,
-    )
+    const confirmed = await confirm({
+      title: 'Desativar vendedor',
+      message: `Desativar o vendedor "${seller.name}"? Ele deixa de aparecer na lista, mas o histórico e os lançamentos já registrados são preservados.`,
+      confirmLabel: 'Desativar',
+      tone: 'danger',
+    })
     if (!confirmed) return
     await onRemove(seller.id)
   }

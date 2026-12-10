@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSalesManagement } from '../../src/hooks/useSalesManagement'
+import { ConfirmProvider } from '../../src/components/ConfirmDialog'
 
 const sellersByStore: Record<string, { id: string; name: string; store_id: string }[]> = {
   'store-1': [{ id: 'seller-1', name: 'Ana Souza', store_id: 'store-1' }],
@@ -30,9 +31,17 @@ let container: HTMLDivElement
 let root: ReturnType<typeof createRoot>
 let api: ReturnType<typeof useSalesManagement> | null = null
 
-function Harness(props: { storeId: string }) {
+function HookConsumer(props: { storeId: string }) {
   api = useSalesManagement({ storeId: props.storeId, ready: true, notify: vi.fn() })
   return null
+}
+
+function Harness(props: { storeId: string }) {
+  return (
+    <ConfirmProvider>
+      <HookConsumer {...props} />
+    </ConfirmProvider>
+  )
 }
 
 beforeEach(() => {

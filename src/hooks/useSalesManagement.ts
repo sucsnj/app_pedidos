@@ -8,6 +8,7 @@ import { createSeller, deactivateSeller, deleteCalculation, fetchHistory, fetchS
 import { isOffline, isOfflineError } from '../lib/offlineQueue'
 import { parseAmountInput } from '../lib/salesMetrics'
 import { getErrorMessage } from '../lib/utils'
+import { useConfirm } from '../components/ConfirmDialog'
 import type { Seller, SalesCalculation } from '../types/database'
 import type { FlashKind } from '../types/app'
 import type { SalesMetricsResult } from '../types/sales'
@@ -50,6 +51,7 @@ export function useSalesManagement({
   const [error, setError] = useState<ManagementError | null>(null)
   const [registered, setRegistered] = useState(false)
   const [formStoreId, setFormStoreId] = useState(storeId)
+  const confirm = useConfirm()
 
   // Trocar de loja zera o formulário: valores, meta e estado de registro
   // pertencem à loja anterior (reset no render, antes de pintar a tela).
@@ -346,17 +348,22 @@ export function useSalesManagement({
 
     const hasMeta = result.summary.customTotalBase !== null && result.summary.customTotalBase > 0
     if (!hasMeta) {
-      const confirmed = window.confirm(
-        'A meta (base de cálculo) não foi informada. Registrar mesmo assim? O cálculo usará a soma das vendas como base.',
-      )
+      const confirmed = await confirm({
+        title: 'Meta não informada',
+        message:
+          'A meta (base de cálculo) não foi informada. Registrar mesmo assim? O cálculo usará a soma das vendas como base.',
+        confirmLabel: 'Registrar',
+      })
       if (!confirmed) return false
     }
 
     const zeroed = filled.filter((entry) => entry.amount === 0)
     if (zeroed.length > 0) {
-      const confirmed = window.confirm(
-        `${zeroed.length} vendedor(es) estão com R$ 0,00 e serão registrados como “sem vendas no período”. Registrar mesmo assim?`,
-      )
+      const confirmed = await confirm({
+        title: 'Vendedores com R$ 0,00',
+        message: `${zeroed.length} vendedor(es) estão com R$ 0,00 e serão registrados como “sem vendas no período”. Registrar mesmo assim?`,
+        confirmLabel: 'Registrar',
+      })
       if (!confirmed) return false
     }
 
@@ -395,7 +402,7 @@ export function useSalesManagement({
     } finally {
       setSaving(false)
     }
-  }, [formError, result, sellers, values, storeId, referenceDate, notify])
+  }, [formError, result, sellers, values, storeId, referenceDate, notify, confirm])
 
   return {
     sellers,

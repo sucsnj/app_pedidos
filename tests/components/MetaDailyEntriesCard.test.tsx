@@ -2,6 +2,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ConfirmProvider } from '../../src/components/ConfirmDialog'
 import { MetaDailyEntriesCard } from '../../src/components/MetaDailyEntriesCard'
 
 declare global {
@@ -28,13 +29,15 @@ afterEach(() => {
 async function render() {
   await act(async () => {
     root.render(
-      <MetaDailyEntriesCard
-        entries={[]}
-        plannedDailyGoal={1000}
-        onAdd={vi.fn()}
-        onRemove={vi.fn()}
-        onClear={vi.fn()}
-      />,
+      <ConfirmProvider>
+        <MetaDailyEntriesCard
+          entries={[]}
+          plannedDailyGoal={1000}
+          onAdd={vi.fn()}
+          onRemove={vi.fn()}
+          onClear={vi.fn()}
+        />
+      </ConfirmProvider>,
     )
   })
 }

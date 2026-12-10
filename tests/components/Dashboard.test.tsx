@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Catalog } from '../../src/types/app'
+import { ConfirmProvider } from '../../src/components/ConfirmDialog'
 import { Dashboard } from '../../src/components/Dashboard'
 
 const catalog: Catalog = {
@@ -111,11 +112,13 @@ function screenText(): string {
 async function mount() {
   await act(async () => {
     root.render(
-      <Dashboard
-        profile={null}
-        isAdmin={false}
-        currentUserId="user-1"
-      />,
+      <ConfirmProvider>
+        <Dashboard
+          profile={null}
+          isAdmin={false}
+          currentUserId="user-1"
+        />
+      </ConfirmProvider>,
     )
   })
   await act(async () => {

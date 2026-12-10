@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CatalogBoard } from '../../src/components/CatalogBoard'
+import { ConfirmProvider } from '../../src/components/ConfirmDialog'
 import type { Catalog } from '../../src/types/app'
 
 const catalog: Catalog = {
@@ -39,7 +40,9 @@ afterEach(() => {
 function render() {
   act(() => {
     root.render(
-      <CatalogBoard catalog={catalog} onRefresh={vi.fn()} onFlash={vi.fn()} />,
+      <ConfirmProvider>
+        <CatalogBoard catalog={catalog} onRefresh={vi.fn()} onFlash={vi.fn()} />
+      </ConfirmProvider>,
     )
   })
 }

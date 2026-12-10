@@ -11,6 +11,7 @@ import type { Catalog, FlashKind } from '../types/app'
 import { emptyText, getErrorMessage, parseNumber } from '../lib/utils'
 import { readCardState, writeCardState } from '../lib/cardState'
 import { Field, IconButton, inputClass, selectClass } from './ui'
+import { useConfirm } from './ConfirmDialog'
 
 export type { FlashKind }
 
@@ -989,6 +990,7 @@ function ProductsManager({ catalog, onRefresh, onFlash }: Loadable) {
 /* ------------------------------------------------------------------ */
 
 function VariationsManager({ catalog, onRefresh, onFlash }: Loadable) {
+  const confirm = useConfirm()
   const [open, setOpen] = useState(false)
   const [productFilter, setProductFilter] = useState('all')
   const [productId, setProductId] = useState('')
@@ -1057,7 +1059,13 @@ function VariationsManager({ catalog, onRefresh, onFlash }: Loadable) {
   const removeVariation = async (variation: ProductVariation) => {
     const description =
       variation.name + (variation.weight_label ? ' (' + variation.weight_label + ')' : '')
-    if (!window.confirm('Excluir a variação "' + description + '" deste produto?')) return
+    const confirmed = await confirm({
+      title: 'Excluir variação',
+      message: 'Excluir a variação "' + description + '" deste produto?',
+      confirmLabel: 'Excluir',
+      tone: 'danger',
+    })
+    if (!confirmed) return
     try {
       await supabase.from('product_variations').delete().eq('id', variation.id)
       await onRefresh()
