@@ -91,7 +91,7 @@ export function ManagementScreen({
 
       <TabsBar tabs={tabs} active={tab} onChange={setTab} />
 
-      <main className={`${contentClass} ${tab === 'vendas' ? 'pb-24 sm:pb-6' : 'pb-6'}`}>
+      <main className={`${contentClass} pb-24 sm:pb-6`}>
         {tab === 'meta' ? (
           <MetaBoard storeId={selection.storeId || null} ready={selection.resolved} notify={notify} />
         ) : (
@@ -155,13 +155,11 @@ export function ManagementScreen({
         )}
       </main>
 
-      {tab === 'vendas' ? (
-        <ManagementStatusBar
-          storeName={selection.activeStore?.name ?? null}
-          totalSold={sales.result?.summary.totalSold ?? null}
-          sellerCount={sales.sellers.length}
-        />
-      ) : null}
+      <ManagementStatusBar
+        storeName={selection.activeStore?.name ?? null}
+        totalSold={sales.result?.summary.totalSold ?? null}
+        sellerCount={sales.sellers.length}
+      />
 
       <FlashToast flash={flash} />
     </>

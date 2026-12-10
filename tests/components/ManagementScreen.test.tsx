@@ -356,7 +356,7 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     }
   })
 
-  it('mostra o rodapé e as ações de vendas só na aba Vendas', async () => {
+  it('mantém o rodapé na aba Meta e mostra as ações de vendas só na aba Vendas', async () => {
     await act(async () => {
       root.render(<Screen />)
     })
@@ -377,7 +377,7 @@ describe('ManagementScreen — digitação do valor do vendedor', () => {
     })
     await settle()
 
-    expect(screenText()).not.toContain('R$ 3.289,49')
+    expect(screenText()).toContain('R$ 3.289,49')
     expect(
       Array.from(container.querySelectorAll('button')).some((button) =>
         button.textContent?.includes('Registrar vendas'),
