@@ -8,6 +8,7 @@ interface MetaParametersCardProps {
   sellersInput: string
   consideredDaysInput: string
   countedDaysInput: string
+  daysRemaining: number
   onMonthlyGoalChange: (value: string) => void
   onSellersChange: (value: string) => void
   onConsideredDaysChange: (value: string) => void
@@ -21,6 +22,7 @@ export function MetaParametersCard({
   sellersInput,
   consideredDaysInput,
   countedDaysInput,
+  daysRemaining,
   onMonthlyGoalChange,
   onSellersChange,
   onConsideredDaysChange,
@@ -110,6 +112,15 @@ export function MetaParametersCard({
             </span>
           </label>
         </div>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
+        <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+          Dias restantes
+        </span>
+        <span className="text-sm font-extrabold tabular-nums text-wine-700">
+          {daysRemaining}
+        </span>
       </div>
 
       <div className="mt-4 flex items-center justify-between gap-2 border-t border-gray-100 pt-3">

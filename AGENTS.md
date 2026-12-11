@@ -57,11 +57,11 @@ Contexto imediato para agentes que trabalham neste repositório. Leia este arqui
 | `src/components/ManagementStatusBar.tsx` | Rodapé fixo do `/management` (como o `MobileStatusBar` do `/orders`): loja, total vendido e nº de vendedores — aparece nas abas **Vendas** e **Meta**, no mobile |
 | `src/components/ManagementScreen.tsx` | Tela da rota `/management` (barra vinho com o **mesmo seletor de loja** do `/orders` + abas próprias `TabsBar`: **Vendas** e **Meta**); ações "Registrar/Novas vendas" só na aba Vendas e rodapé fixo em ambas as abas (`pb-24` no conteúdo); as abas ficam montadas após a primeira visita (Meta não recarrega ao alternar); `reveal` (contadores) leva a tela ao Histórico após registrar e aos Vendedores após "Novas vendas" |
 | `src/components/MetaBoard.tsx` | Conteúdo da aba **Meta**: compõe o `useMetaCalculator` e os cards (parâmetros, lançamentos por dia, indicadores, desempenho e histórico); confirmações de fechamento (somar/substituir), limpeza pós-guardar e reset via diálogo do app (`useConfirm`) |
-| `src/hooks/useMetaCalculator.ts` | Controller do calculador de meta: carrega painel/histórico da loja do Supabase (espelho offline p/ leitura), autosave com debounce de 2000ms (gravações serializadas e reenvio ao reconectar), parâmetros do mês (meta, vendedores, dias), lançamentos diários (inclusive colagem em lote), indicadores derivados, histórico de fechamentos (`saveDay`/`loadHistoryEntry`/`removeHistoryEntry`), reset e estados `loading`/`saving`/`error`/`reload` — escritas exigem rede |
-| `src/lib/metaMetrics.ts` | Motor puro do calculador: `calculateMetaMetrics` (progresso, falta/excedente, meta diária/hoje, cotas por vendedor, média/best/worst, variação, projeção, aproveitamento), parsing de valores/colagem, sanitização/validação (datas reais) e merge do histórico |
+| `src/hooks/useMetaCalculator.ts` | Controller do calculador de meta: carrega painel/histórico da loja do Supabase (espelho offline p/ leitura), autosave com debounce de 2000ms (gravações serializadas e reenvio ao reconectar), parâmetros do mês (meta, vendedores, dias considerados e dias contados), lançamentos diários (inclusive colagem em lote), indicadores derivados, histórico de fechamentos (`saveDay`/`loadHistoryEntry`/`removeHistoryEntry`), reset e estados `loading`/`saving`/`error`/`reload` — escritas exigem rede |
+| `src/lib/metaMetrics.ts` | Motor puro do calculador: `calculateMetaMetrics` (progresso, falta/excedente, meta diária/hoje, cotas por vendedor, média/best/worst, variação, projeção, aproveitamento; `countedDays > 0` sobrepõe a quantidade de lançamentos em `daysLogged`/dias restantes, senão vale `daysEntered`), parsing de valores/colagem, sanitização/validação (datas reais) e merge do histórico |
 | `src/lib/metaStore.ts` | Persistência do painel de meta no Supabase por loja (`meta_panels`/`meta_closings`, RLS por loja): `fetchMetaPanel`/`saveMetaPanel` (upsert por `store_id`), `fetchMetaHistory`/`saveMetaClosing`/`deleteMetaClosing` |
 | `src/types/meta.ts` | DTOs do calculador (`MetaState`, `MetaHistoryEntry`, `MetaMetrics`) |
-| `src/components/MetaParametersCard.tsx` | Card de parâmetros do ciclo (meta mensal em BRL, vendedores e dias ≥ 1) + botão "Resetar" |
+| `src/components/MetaParametersCard.tsx` | Card de parâmetros do ciclo (meta mensal em BRL, vendedores e dias ≥ 1, **dias contados** — vazio/0 usa os lançamentos — e exibição dos **dias restantes**) + botão "Resetar" |
 | `src/components/MetaDailyEntriesCard.tsx` | Card de lançamentos: entrada manual por `Enter` e colagem em lote (linha/tab/`;`), lista numerada com destaque dos dias que bateram a meta diária, exclusão individual e "Limpar lançamentos" |
 | `src/components/MetaIndicatorsCard.tsx` | Barra de progresso com status dinâmico e KPIs (total, falta/excedente, meta diária, meta para hoje, cotas por vendedor) |
 | `src/components/MetaPerformanceCard.tsx` | Estatísticas de desempenho: média diária (best/worst), variação de exigência (melhora/pressão/no ritmo), projeção de fechamento e taxa de aproveitamento |
@@ -178,7 +178,8 @@ Contexto imediato para agentes que trabalham neste repositório. Leia este arqui
   - `20261003000300_sellers_unique_per_store.sql` — nome único por loja/ativos;
   - `20261003000400_management_rls.sql` — RLS por loja + auditoria;
   - `20261003000500_persist_order_draft.sql` — RPC de gravação transacional do rascunho;
-  - `20261003000600_meta_calculator.sql` — tabelas `meta_panels`/`meta_closings` + RLS/auditoria do calculador de meta.
+  - `20261003000600_meta_calculator.sql` — tabelas `meta_panels`/`meta_closings` + RLS/auditoria do calculador de meta;
+  - `20261003000700_meta_counted_days.sql` — coluna `counted_days` no painel e nos fechamentos (0 = usa a quantidade de lançamentos).
 
 ## Convenções do código
 

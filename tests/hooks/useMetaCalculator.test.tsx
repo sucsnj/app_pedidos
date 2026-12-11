@@ -187,6 +187,40 @@ describe('useMetaCalculator — Supabase e espelho local', () => {
     expect(api?.monthlyGoalInput).toBe('1.234,56')
   })
 
+  it('aplica os dias contados no cálculo e no fechamento', async () => {
+    await render('store-1')
+
+    act(() => {
+      api?.setConsideredDays('21')
+      api?.setCountedDays('13')
+      api?.addDailyRevenue('1000')
+      api?.addDailyRevenue('2000')
+    })
+
+    expect(api?.metrics.daysEntered).toBe(2)
+    expect(api?.metrics.daysLogged).toBe(13)
+    expect(api?.metrics.daysRemaining).toBe(8)
+
+    vi.mocked(saveMetaClosing).mockResolvedValue({
+      ...historyEntry,
+      consideredDays: 21,
+      countedDays: 13,
+      dailyRevenue: [1000, 2000],
+    })
+    await act(async () => {
+      await api?.saveDay('create')
+    })
+
+    expect(saveMetaClosing).toHaveBeenCalledWith(
+      'store-1',
+      expect.objectContaining({
+        consideredDays: 21,
+        countedDays: 13,
+        dailyRevenue: [1000, 2000],
+      }),
+    )
+  })
+
   it('serializa as gravações do painel para manter o snapshot mais novo por último', async () => {
     const first = deferred()
     const second = deferred()
