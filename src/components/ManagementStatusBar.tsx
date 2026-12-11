@@ -13,7 +13,7 @@ interface ManagementStatusBarProps {
 export function ManagementStatusBar({
   storeName,
   totalSold,
-  sellerCount,
+  // sellerCount,
 }: ManagementStatusBarProps) {
   return (
     <footer
@@ -23,7 +23,7 @@ export function ManagementStatusBar({
       <p className="text-center text-xs font-semibold text-gray-600">
         {storeName ?? 'Sem loja'}
         {totalSold !== null ? ` · ${formatCurrency(totalSold)}` : ''}
-        {sellerCount > 0 ? ` · ${sellerCount} vendedor(es)` : ''}
+        {/* {sellerCount > 0 ? ` · ${sellerCount} vendedor(es)` : ''} */}
       </p>
     </footer>
   )
