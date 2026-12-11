@@ -14,6 +14,7 @@ function panelState(row: MetaPanel): MetaState {
     monthlyGoal: Number(row.monthly_goal) || 0,
     sellers: Math.max(1, Math.floor(Number(row.sellers) || 1)),
     consideredDays: Math.max(1, Math.floor(Number(row.considered_days) || 22)),
+    countedDays: Math.max(0, Math.floor(Number(row.counted_days) || 0)),
     dailyRevenue: sanitizeDailyRevenue(row.daily_revenue),
   }
 }
@@ -25,6 +26,7 @@ function closingEntry(row: MetaClosing): MetaHistoryEntry | null {
     monthlyGoal: Number(row.monthly_goal) || 0,
     sellers: Number(row.sellers) || 1,
     consideredDays: Number(row.considered_days) || 22,
+    countedDays: Number(row.counted_days) || 0,
     dailyRevenue: sanitizeDailyRevenue(row.daily_revenue),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -52,6 +54,7 @@ export async function saveMetaPanel(
     monthly_goal: state.monthlyGoal,
     sellers: state.sellers,
     considered_days: state.consideredDays,
+    counted_days: state.countedDays,
     daily_revenue: state.dailyRevenue,
   }
   const { error } = await supabase
@@ -83,6 +86,7 @@ export interface MetaClosingInput {
   monthlyGoal: number
   sellers: number
   consideredDays: number
+  countedDays: number
   dailyRevenue: number[]
 }
 
@@ -100,6 +104,7 @@ export async function saveMetaClosing(
     monthly_goal: input.monthlyGoal,
     sellers: input.sellers,
     considered_days: input.consideredDays,
+    counted_days: input.countedDays,
     daily_revenue: input.dailyRevenue,
   }
   const { data, error } = await supabase

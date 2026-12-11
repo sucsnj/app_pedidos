@@ -237,6 +237,7 @@ export interface MetaPanel {
   monthly_goal: number
   sellers: number
   considered_days: number
+  counted_days: number
   daily_revenue: Json
   created_at: string
   updated_at: string
@@ -248,6 +249,7 @@ export interface MetaPanelInsert {
   monthly_goal?: number
   sellers?: number
   considered_days?: number
+  counted_days?: number
   daily_revenue?: Json
   created_by?: string | null
   updated_by?: string | null
@@ -262,6 +264,7 @@ export interface MetaClosing {
   monthly_goal: number
   sellers: number
   considered_days: number
+  counted_days: number
   daily_revenue: Json
   created_at: string
   updated_at: string
@@ -275,6 +278,7 @@ export interface MetaClosingInsert {
   monthly_goal?: number
   sellers?: number
   considered_days?: number
+  counted_days?: number
   daily_revenue?: Json
   created_by?: string | null
   updated_by?: string | null

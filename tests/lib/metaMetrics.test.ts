@@ -4,6 +4,7 @@ import {
   defaultMetaState,
   mergeHistoryByDate,
   parseDailyRevenueBatch,
+  parseNonNegativeInt,
   parsePositiveInt,
   sanitizeAmountInput,
   sanitizeHistoryEntry,
@@ -19,6 +20,7 @@ function entry(overrides: Partial<MetaHistoryEntry>): MetaHistoryEntry {
     monthlyGoal: 0,
     sellers: 1,
     consideredDays: 22,
+    countedDays: 0,
     dailyRevenue: [],
     createdAt: '2026-10-01T10:00:00.000Z',
     updatedAt: '2026-10-01T10:00:00.000Z',
@@ -29,7 +31,13 @@ function entry(overrides: Partial<MetaHistoryEntry>): MetaHistoryEntry {
 describe('metaMetrics — estado padrão', () => {
   it('começa sem meta, 1 vendedor, 22 dias e nenhum lançamento', () => {
     const state = defaultMetaState()
-    expect(state).toEqual({ monthlyGoal: 0, sellers: 1, consideredDays: 22, dailyRevenue: [] })
+    expect(state).toEqual({
+      monthlyGoal: 0,
+      sellers: 1,
+      consideredDays: 22,
+      countedDays: 0,
+      dailyRevenue: [],
+    })
 
     const metrics = calculateMetaMetrics(state)
     expect(metrics.daysLogged).toBe(0)
@@ -49,6 +57,7 @@ describe('metaMetrics — cálculo do ciclo', () => {
       monthlyGoal: 22000,
       sellers: 2,
       consideredDays: 22,
+      countedDays: 0,
       dailyRevenue: [1000, 2000],
     })
 
@@ -73,11 +82,28 @@ describe('metaMetrics — cálculo do ciclo', () => {
     expect(metrics.averageDailyPerSeller).toBe(750)
   })
 
+  it('usa “Dias contados” no lugar da quantidade de lançamentos quando informado', () => {
+    const metrics = calculateMetaMetrics({
+      monthlyGoal: 21000,
+      sellers: 1,
+      consideredDays: 21,
+      countedDays: 13,
+      dailyRevenue: [1000, 2000],
+    })
+
+    expect(metrics.daysEntered).toBe(2)
+    expect(metrics.daysLogged).toBe(13)
+    expect(metrics.daysRemaining).toBe(8)
+    expect(metrics.todayGoal).toBe(2250)
+    expect(metrics.averageDaily).toBe(230.77)
+  })
+
   it('considera a meta batida e zera a meta de hoje', () => {
     const metrics = calculateMetaMetrics({
       monthlyGoal: 1000,
       sellers: 1,
       consideredDays: 22,
+      countedDays: 0,
       dailyRevenue: [1500],
     })
 
@@ -93,6 +119,7 @@ describe('metaMetrics — cálculo do ciclo', () => {
       monthlyGoal: 1000,
       sellers: 1,
       consideredDays: 2,
+      countedDays: 0,
       dailyRevenue: [200, 100],
     })
 
@@ -106,6 +133,7 @@ describe('metaMetrics — cálculo do ciclo', () => {
       monthlyGoal: 22000,
       sellers: 1,
       consideredDays: 22,
+      countedDays: 0,
       dailyRevenue: [0],
     })
 
@@ -143,6 +171,9 @@ describe('metaMetrics — entrada e normalização', () => {
     expect(parsePositiveInt('12', 22)).toBe(12)
     expect(parsePositiveInt('', 22)).toBe(22)
     expect(parsePositiveInt('abc', 1)).toBe(1)
+    expect(parseNonNegativeInt('0')).toBe(0)
+    expect(parseNonNegativeInt('8')).toBe(8)
+    expect(parseNonNegativeInt('')).toBe(0)
   })
 
   it('mescla históricos por data mantendo o registro mais recente', () => {

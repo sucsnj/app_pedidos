@@ -2,6 +2,7 @@ export interface MetaState {
   monthlyGoal: number
   sellers: number
   consideredDays: number
+  countedDays: number
   dailyRevenue: number[]
 }
 
@@ -20,6 +21,7 @@ export interface MetaVariation {
 }
 
 export interface MetaMetrics {
+  daysEntered: number
   daysLogged: number
   daysRemaining: number
   totalSold: number

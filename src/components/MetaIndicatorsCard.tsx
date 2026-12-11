@@ -90,7 +90,7 @@ export function MetaIndicatorsCard({ state, metrics }: MetaIndicatorsCardProps) 
         <MetaStatTile
           label="Total vendido"
           value={formatCurrency(metrics.totalSold)}
-          hint={`${metrics.daysLogged} de ${state.consideredDays} dia(s) lançado(s)`}
+          hint={`${metrics.daysLogged} de ${state.consideredDays} dia(s) contado(s)`}
           icon={<Banknote className="h-4 w-4" />}
           tone="wine"
         />

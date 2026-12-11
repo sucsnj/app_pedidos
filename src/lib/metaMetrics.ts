@@ -26,6 +26,11 @@ function positiveInt(value: unknown, fallback: number): number {
   return Math.max(1, Math.floor(value))
 }
 
+function nonNegativeInt(value: unknown, fallback = 0): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return fallback
+  return Math.floor(value)
+}
+
 /** Normaliza uma lista de faturamentos diários vinda do armazenamento/banco. */
 export function sanitizeDailyRevenue(value: unknown): number[] {
   if (!Array.isArray(value)) return []
@@ -43,7 +48,13 @@ export function isValidDateString(value: string): boolean {
 
 /** Estado padrão do painel: sem meta, 1 vendedor, 22 dias e nenhum lançamento. */
 export function defaultMetaState(): MetaState {
-  return { monthlyGoal: 0, sellers: 1, consideredDays: 22, dailyRevenue: [] }
+  return {
+    monthlyGoal: 0,
+    sellers: 1,
+    consideredDays: 22,
+    countedDays: 0,
+    dailyRevenue: [],
+  }
 }
 
 /** Normaliza um estado vindo do armazenamento para o contrato. */
@@ -54,6 +65,7 @@ export function sanitizeMetaState(raw: unknown): MetaState {
     monthlyGoal: nonNegative(raw.monthlyGoal),
     sellers: positiveInt(raw.sellers, base.sellers),
     consideredDays: positiveInt(raw.consideredDays, base.consideredDays),
+    countedDays: nonNegativeInt(raw.countedDays),
     dailyRevenue: sanitizeDailyRevenue(raw.dailyRevenue),
   }
 }
@@ -110,6 +122,12 @@ export function parsePositiveInt(raw: string, fallback: number): number {
   return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : fallback
 }
 
+/** Inteiro não negativo digitado (vazio/inválido cai no fallback). */
+export function parseNonNegativeInt(raw: string, fallback = 0): number {
+  const parsed = Number.parseFloat(raw.trim().replace(',', '.'))
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : fallback
+}
+
 /**
  * Converte a digitação/colagem em uma lista de faturamentos diários.
  * Aceita múltiplos valores separados por quebra de linha, tabulação, ponto e vírgula
@@ -140,7 +158,9 @@ export function calculateMetaMetrics(state: MetaState): MetaMetrics {
   const consideredDays = Math.max(1, Math.floor(state.consideredDays))
   const dailyRevenue = sanitizeDailyRevenue(state.dailyRevenue)
 
-  const daysLogged = dailyRevenue.length
+  const daysEntered = dailyRevenue.length
+  const countedDays = nonNegativeInt(state.countedDays)
+  const daysLogged = countedDays > 0 ? countedDays : daysEntered
   const daysRemaining = Math.max(0, consideredDays - daysLogged)
   const totalSold = round2(dailyRevenue.reduce((sum, value) => sum + value, 0))
   const differenceToGoal = round2(monthlyGoal - totalSold)
@@ -157,8 +177,8 @@ export function calculateMetaMetrics(state: MetaState): MetaMetrics {
   const sellerTodayGoal = round2(todayGoal / sellers)
 
   const averageDaily = daysLogged > 0 ? round2(totalSold / daysLogged) : 0
-  const bestDay = daysLogged > 0 ? Math.max(...dailyRevenue) : 0
-  const worstDay = daysLogged > 0 ? Math.min(...dailyRevenue) : 0
+  const bestDay = daysEntered > 0 ? Math.max(...dailyRevenue) : 0
+  const worstDay = daysEntered > 0 ? Math.min(...dailyRevenue) : 0
 
   const variationDifference = round2(todayGoal - plannedDailyGoal)
   const projectedTotal = round2(averageDaily * consideredDays)
@@ -169,6 +189,7 @@ export function calculateMetaMetrics(state: MetaState): MetaMetrics {
   const averageDailyPerSeller = round2(averageDaily / sellers)
 
   return {
+    daysEntered,
     daysLogged,
     daysRemaining,
     totalSold,

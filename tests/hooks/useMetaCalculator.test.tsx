@@ -89,6 +89,7 @@ const historyEntry: MetaHistoryEntry = {
   monthlyGoal: 22000,
   sellers: 2,
   consideredDays: 22,
+  countedDays: 0,
   dailyRevenue: [1000],
   createdAt: '2026-10-01T10:00:00.000Z',
   updatedAt: '2026-10-01T10:00:00.000Z',
@@ -128,6 +129,7 @@ describe('useMetaCalculator — Supabase e espelho local', () => {
       monthlyGoal: 22000,
       sellers: 2,
       consideredDays: 22,
+      countedDays: 0,
       dailyRevenue: [1000, 2000],
     }
     vi.mocked(fetchMetaPanel).mockResolvedValue(state)
@@ -249,6 +251,7 @@ describe('useMetaCalculator — Supabase e espelho local', () => {
       monthlyGoal: 22000,
       sellers: 2,
       consideredDays: 22,
+      countedDays: 0,
       dailyRevenue: [1000],
     })
     expect(api?.history.map((entry) => entry.id)).toEqual(['closing-1'])
@@ -262,6 +265,7 @@ describe('useMetaCalculator — Supabase e espelho local', () => {
       monthlyGoal: 22000,
       sellers: 2,
       consideredDays: 22,
+      countedDays: 0,
       dailyRevenue: [1000],
     })
     vi.mocked(fetchMetaHistory).mockResolvedValue([historyEntry])
@@ -304,6 +308,7 @@ describe('useMetaCalculator — Supabase e espelho local', () => {
       monthlyGoal: 22000,
       sellers: 2,
       consideredDays: 22,
+      countedDays: 0,
       dailyRevenue: [1000],
     })
     vi.mocked(fetchMetaHistory).mockResolvedValue([historyEntry])
@@ -317,6 +322,7 @@ describe('useMetaCalculator — Supabase e espelho local', () => {
       monthlyGoal: 0,
       sellers: 1,
       consideredDays: 22,
+      countedDays: 0,
       dailyRevenue: [],
     })
     expect(api?.state.dailyRevenue).toHaveLength(0)
@@ -328,6 +334,7 @@ describe('useMetaCalculator — Supabase e espelho local', () => {
       monthlyGoal: 22000,
       sellers: 2,
       consideredDays: 22,
+      countedDays: 0,
       dailyRevenue: [1000],
     }
     vi.mocked(fetchMetaPanel).mockResolvedValue(state)
@@ -352,12 +359,14 @@ describe('useMetaCalculator — Supabase e espelho local', () => {
       monthlyGoal: 22000,
       sellers: 2,
       consideredDays: 22,
+      countedDays: 0,
       dailyRevenue: [1000],
     }
     const stateB: MetaState = {
       monthlyGoal: 33000,
       sellers: 3,
       consideredDays: 20,
+      countedDays: 0,
       dailyRevenue: [2000],
     }
     vi.mocked(fetchMetaPanel).mockImplementation(async (storeId) =>
@@ -394,6 +403,7 @@ describe('useMetaCalculator — Supabase e espelho local', () => {
       monthlyGoal: 5000,
       sellers: 3,
       consideredDays: 20,
+      countedDays: 0,
       dailyRevenue: [800],
     })
     vi.mocked(readMetaHistory).mockResolvedValue([historyEntry])
@@ -428,6 +438,7 @@ describe('useMetaCalculator — Supabase e espelho local', () => {
       monthlyGoal: 0,
       sellers: 1,
       consideredDays: 22,
+      countedDays: 0,
       dailyRevenue: [800],
     })
     expect(api?.history).toHaveLength(1)

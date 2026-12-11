@@ -18,6 +18,7 @@ function entry(overrides: Partial<MetaHistoryEntry>): MetaHistoryEntry {
     monthlyGoal: 0,
     sellers: 1,
     consideredDays: 22,
+    countedDays: 0,
     dailyRevenue: [1000],
     createdAt: '2026-10-01T10:00:00.000Z',
     updatedAt: '2026-10-01T10:00:00.000Z',

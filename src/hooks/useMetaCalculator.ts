@@ -5,6 +5,7 @@ import {
   formatAmountInput,
   isValidDateString,
   parseDailyRevenueBatch,
+  parseNonNegativeInt,
   parsePositiveInt,
   sanitizeAmountInput,
   sanitizeHistoryEntry,
@@ -55,7 +56,7 @@ function formatDateBR(date: string): string {
 }
 
 function stateSignature(state: MetaState): string {
-  return `${state.monthlyGoal}|${state.sellers}|${state.consideredDays}|${state.dailyRevenue.join(',')}`
+  return `${state.monthlyGoal}|${state.sellers}|${state.consideredDays}|${state.countedDays}|${state.dailyRevenue.join(',')}`
 }
 
 function appendNewEntries(existing: number[], current: number[]): number[] {
@@ -78,6 +79,7 @@ export function useMetaCalculator({
   const [monthlyGoalInput, setMonthlyGoalInput] = useState('')
   const [sellersInput, setSellersInput] = useState('1')
   const [consideredDaysInput, setConsideredDaysInput] = useState('22')
+  const [countedDaysInput, setCountedDaysInput] = useState('')
   const [dailyRevenue, setDailyRevenue] = useState<number[]>([])
   const [history, setHistory] = useState<MetaHistoryEntry[]>([])
   const [closingDate, setClosingDate] = useState(localToday)
@@ -107,6 +109,7 @@ export function useMetaCalculator({
     setMonthlyGoalInput(next.monthlyGoal > 0 ? formatAmountInput(next.monthlyGoal) : '')
     setSellersInput(String(next.sellers))
     setConsideredDaysInput(String(next.consideredDays))
+    setCountedDaysInput(next.countedDays > 0 ? String(next.countedDays) : '')
     setDailyRevenue(next.dailyRevenue)
   }, [])
 
@@ -207,10 +210,14 @@ export function useMetaCalculator({
     () => parsePositiveInt(consideredDaysInput, 22),
     [consideredDaysInput],
   )
+  const countedDays = useMemo(
+    () => parseNonNegativeInt(countedDaysInput),
+    [countedDaysInput],
+  )
 
   const state = useMemo<MetaState>(
-    () => ({ monthlyGoal, sellers, consideredDays, dailyRevenue }),
-    [monthlyGoal, sellers, consideredDays, dailyRevenue],
+    () => ({ monthlyGoal, sellers, consideredDays, countedDays, dailyRevenue }),
+    [monthlyGoal, sellers, consideredDays, countedDays, dailyRevenue],
   )
 
   const metrics = useMemo(() => calculateMetaMetrics(state), [state])
@@ -324,6 +331,7 @@ export function useMetaCalculator({
   )
   const setSellers = useCallback((value: string) => setSellersInput(value), [])
   const setConsideredDays = useCallback((value: string) => setConsideredDaysInput(value), [])
+  const setCountedDays = useCallback((value: string) => setCountedDaysInput(value), [])
 
   /** Adiciona um ou vários dias (colagem em lote). Retorna quantos foram aceitos. */
   const addDailyRevenue = useCallback((raw: string): number => {
@@ -365,6 +373,7 @@ export function useMetaCalculator({
           monthlyGoal,
           sellers,
           consideredDays,
+          countedDays,
           dailyRevenue: revenue,
         })
         if (!isCurrentScope(scopeKey)) return false
@@ -399,6 +408,7 @@ export function useMetaCalculator({
       monthlyGoal,
       sellers,
       consideredDays,
+      countedDays,
       notify,
       isCurrentScope,
     ],
@@ -481,9 +491,11 @@ export function useMetaCalculator({
     monthlyGoalInput,
     sellersInput,
     consideredDaysInput,
+    countedDaysInput,
     setMonthlyGoal,
     setSellers,
     setConsideredDays,
+    setCountedDays,
     dailyRevenue,
     addDailyRevenue,
     removeDailyRevenue,

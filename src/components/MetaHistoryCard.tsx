@@ -116,6 +116,7 @@ export function MetaHistoryCard({
               monthlyGoal: entry.monthlyGoal,
               sellers: entry.sellers,
               consideredDays: entry.consideredDays,
+              countedDays: entry.countedDays,
               dailyRevenue: entry.dailyRevenue,
             })
             const hasGoal = entry.monthlyGoal > 0
@@ -151,6 +152,7 @@ export function MetaHistoryCard({
                   <div className="border-t border-gray-100 p-3">
                     <p className="text-xs text-gray-500">
                       {entry.sellers} vendedor(es) · {entry.consideredDays} dias no ciclo
+                      {entry.countedDays > 0 ? ` · ${entry.countedDays} dia(s) contados` : ''}
                     </p>
                     <ul className="mt-2 grid gap-1.5">
                       {entry.dailyRevenue.length === 0 ? (

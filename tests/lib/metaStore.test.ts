@@ -44,6 +44,7 @@ const panelRow = {
   monthly_goal: 50000,
   sellers: 2,
   considered_days: 22,
+  counted_days: 8,
   daily_revenue: [1500, 'ignorar', 2000],
   created_at: '2026-10-01T10:00:00.000Z',
   updated_at: '2026-10-01T10:00:00.000Z',
@@ -58,6 +59,7 @@ const closingRow = {
   monthly_goal: 50000,
   sellers: 2,
   considered_days: 22,
+  counted_days: 8,
   daily_revenue: [1500, 2000],
   created_at: '2026-10-01T10:00:00.000Z',
   updated_at: '2026-10-01T10:00:00.000Z',
@@ -80,6 +82,7 @@ describe('metaStore — Supabase', () => {
       monthlyGoal: 50000,
       sellers: 2,
       consideredDays: 22,
+      countedDays: 8,
       dailyRevenue: [1500, 2000],
     })
   })
@@ -97,6 +100,7 @@ describe('metaStore — Supabase', () => {
       monthlyGoal: 22000,
       sellers: 3,
       consideredDays: 20,
+      countedDays: 5,
       dailyRevenue: [1000, 2000],
     })
 
@@ -107,6 +111,7 @@ describe('metaStore — Supabase', () => {
         monthly_goal: 22000,
         sellers: 3,
         considered_days: 20,
+        counted_days: 5,
         daily_revenue: [1000, 2000],
       },
       { onConflict: 'store_id' },
@@ -141,6 +146,7 @@ describe('metaStore — Supabase', () => {
       monthlyGoal: 50000,
       sellers: 2,
       consideredDays: 22,
+      countedDays: 8,
       dailyRevenue: [1500, 2000],
     })
 
@@ -151,11 +157,13 @@ describe('metaStore — Supabase', () => {
         monthly_goal: 50000,
         sellers: 2,
         considered_days: 22,
+        counted_days: 8,
         daily_revenue: [1500, 2000],
       },
       { onConflict: 'store_id,closing_date' },
     )
     expect(entry.id).toBe('closing-1')
+    expect(entry.countedDays).toBe(8)
     expect(entry.dailyRevenue).toEqual([1500, 2000])
   })
 

@@ -123,9 +123,11 @@ export function MetaBoard({ storeId, ready, notify }: MetaBoardProps) {
           monthlyGoalInput={meta.monthlyGoalInput}
           sellersInput={meta.sellersInput}
           consideredDaysInput={meta.consideredDaysInput}
+          countedDaysInput={meta.countedDaysInput}
           onMonthlyGoalChange={meta.setMonthlyGoal}
           onSellersChange={meta.setSellers}
           onConsideredDaysChange={meta.setConsideredDays}
+          onCountedDaysChange={meta.setCountedDays}
           onReset={handleReset}
         />
       </div>

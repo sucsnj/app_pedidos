@@ -1,5 +1,5 @@
 import { RotateCcw, Target } from 'lucide-react'
-import { parsePositiveInt } from '../lib/metaMetrics'
+import { parseNonNegativeInt, parsePositiveInt } from '../lib/metaMetrics'
 import { inputClass } from './ui'
 import { CollapsibleCard } from './CollapsibleCard'
 
@@ -7,9 +7,11 @@ interface MetaParametersCardProps {
   monthlyGoalInput: string
   sellersInput: string
   consideredDaysInput: string
+  countedDaysInput: string
   onMonthlyGoalChange: (value: string) => void
   onSellersChange: (value: string) => void
   onConsideredDaysChange: (value: string) => void
+  onCountedDaysChange: (value: string) => void
   onReset: () => void
 }
 
@@ -18,9 +20,11 @@ export function MetaParametersCard({
   monthlyGoalInput,
   sellersInput,
   consideredDaysInput,
+  countedDaysInput,
   onMonthlyGoalChange,
   onSellersChange,
   onConsideredDaysChange,
+  onCountedDaysChange,
   onReset,
 }: MetaParametersCardProps) {
   return (
@@ -47,7 +51,7 @@ export function MetaParametersCard({
           />
         </label>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-3">
           <label className="block">
             <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500">
               Vendedores ativos
@@ -79,6 +83,31 @@ export function MetaParametersCard({
               aria-label="Dias considerados"
               className={inputClass}
             />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500">
+              Dias contados
+            </span>
+            <input
+              type="number"
+              min={0}
+              step={1}
+              value={countedDaysInput}
+              onChange={(event) => onCountedDaysChange(event.target.value)}
+              onBlur={() =>
+                onCountedDaysChange(
+                  countedDaysInput.trim() === ''
+                    ? ''
+                    : String(parseNonNegativeInt(countedDaysInput)),
+                )
+              }
+              placeholder="Automático"
+              aria-label="Dias contados"
+              className={inputClass}
+            />
+            <span className="mt-0.5 block text-xs text-gray-400">
+              Vazio ou 0 usa os dias lançados.
+            </span>
           </label>
         </div>
       </div>

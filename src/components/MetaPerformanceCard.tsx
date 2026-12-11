@@ -95,7 +95,7 @@ export function MetaPerformanceCard({ state, metrics }: MetaPerformanceCardProps
         <MetaStatTile
           label="Taxa de aproveitamento"
           value={hasGoal ? formatPercentage(metrics.successRate) : '—'}
-          hint={hasGoal ? `${metrics.daysMeetingGoal} de ${metrics.daysLogged} dia(s) bateram a meta` : 'Defina a meta mensal'}
+          hint={hasGoal ? `${metrics.daysMeetingGoal} de ${metrics.daysLogged} dia(s) contados bateram a meta` : 'Defina a meta mensal'}
           icon={<CalendarCheck className="h-4 w-4" />}
           tone={!hasGoal ? 'gray' : metrics.successRate >= 80 ? 'emerald' : metrics.successRate >= 50 ? 'amber' : 'gray'}
         />
@@ -108,7 +108,7 @@ export function MetaPerformanceCard({ state, metrics }: MetaPerformanceCardProps
         />
       </div>
 
-      {metrics.daysLogged === 0 ? (
+      {metrics.daysEntered === 0 ? (
         <p className="mt-3 text-xs text-gray-400">
           Lance o faturamento de ao menos um dia para ver a análise completa.
         </p>
