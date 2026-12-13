@@ -239,6 +239,7 @@ export interface MetaPanel {
   considered_days: number
   counted_days: number
   daily_revenue: Json
+  bonus_revenue: Json
   created_at: string
   updated_at: string
   created_by: string | null
@@ -251,6 +252,7 @@ export interface MetaPanelInsert {
   considered_days?: number
   counted_days?: number
   daily_revenue?: Json
+  bonus_revenue?: Json
   created_by?: string | null
   updated_by?: string | null
 }
@@ -266,6 +268,7 @@ export interface MetaClosing {
   considered_days: number
   counted_days: number
   daily_revenue: Json
+  bonus_revenue: Json
   created_at: string
   updated_at: string
   created_by: string | null
@@ -280,6 +283,7 @@ export interface MetaClosingInsert {
   considered_days?: number
   counted_days?: number
   daily_revenue?: Json
+  bonus_revenue?: Json
   created_by?: string | null
   updated_by?: string | null
 }

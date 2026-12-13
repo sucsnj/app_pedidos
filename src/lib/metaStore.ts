@@ -16,6 +16,7 @@ function panelState(row: MetaPanel): MetaState {
     consideredDays: Math.max(1, Math.floor(Number(row.considered_days) || 22)),
     countedDays: Math.max(0, Math.floor(Number(row.counted_days) || 0)),
     dailyRevenue: sanitizeDailyRevenue(row.daily_revenue),
+    bonusRevenue: sanitizeDailyRevenue(row.bonus_revenue),
   }
 }
 
@@ -28,6 +29,7 @@ function closingEntry(row: MetaClosing): MetaHistoryEntry | null {
     consideredDays: Number(row.considered_days) || 22,
     countedDays: Number(row.counted_days) || 0,
     dailyRevenue: sanitizeDailyRevenue(row.daily_revenue),
+    bonusRevenue: sanitizeDailyRevenue(row.bonus_revenue),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   })
@@ -56,6 +58,7 @@ export async function saveMetaPanel(
     considered_days: state.consideredDays,
     counted_days: state.countedDays,
     daily_revenue: state.dailyRevenue,
+    bonus_revenue: state.bonusRevenue,
   }
   const { error } = await supabase
     .from('meta_panels')
@@ -88,6 +91,7 @@ export interface MetaClosingInput {
   consideredDays: number
   countedDays: number
   dailyRevenue: number[]
+  bonusRevenue: number[]
 }
 
 /**
@@ -106,6 +110,7 @@ export async function saveMetaClosing(
     considered_days: input.consideredDays,
     counted_days: input.countedDays,
     daily_revenue: input.dailyRevenue,
+    bonus_revenue: input.bonusRevenue,
   }
   const { data, error } = await supabase
     .from('meta_closings')

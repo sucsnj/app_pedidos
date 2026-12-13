@@ -56,7 +56,7 @@ function formatDateBR(date: string): string {
 }
 
 function stateSignature(state: MetaState): string {
-  return `${state.monthlyGoal}|${state.sellers}|${state.consideredDays}|${state.countedDays}|${state.dailyRevenue.join(',')}`
+  return `${state.monthlyGoal}|${state.sellers}|${state.consideredDays}|${state.countedDays}|${state.dailyRevenue.join(',')}|${state.bonusRevenue.join(',')}`
 }
 
 function appendNewEntries(existing: number[], current: number[]): number[] {
@@ -81,6 +81,7 @@ export function useMetaCalculator({
   const [consideredDaysInput, setConsideredDaysInput] = useState('22')
   const [countedDaysInput, setCountedDaysInput] = useState('')
   const [dailyRevenue, setDailyRevenue] = useState<number[]>([])
+  const [bonusRevenue, setBonusRevenue] = useState<number[]>([])
   const [history, setHistory] = useState<MetaHistoryEntry[]>([])
   const [closingDate, setClosingDate] = useState(localToday)
   const [loadedScope, setLoadedScope] = useState<string | null>(null)
@@ -111,6 +112,7 @@ export function useMetaCalculator({
     setConsideredDaysInput(String(next.consideredDays))
     setCountedDaysInput(next.countedDays > 0 ? String(next.countedDays) : '')
     setDailyRevenue(next.dailyRevenue)
+    setBonusRevenue(next.bonusRevenue)
   }, [])
 
   const enqueuePanelSave = useCallback(
@@ -216,8 +218,8 @@ export function useMetaCalculator({
   )
 
   const state = useMemo<MetaState>(
-    () => ({ monthlyGoal, sellers, consideredDays, countedDays, dailyRevenue }),
-    [monthlyGoal, sellers, consideredDays, countedDays, dailyRevenue],
+    () => ({ monthlyGoal, sellers, consideredDays, countedDays, dailyRevenue, bonusRevenue }),
+    [monthlyGoal, sellers, consideredDays, countedDays, dailyRevenue, bonusRevenue],
   )
 
   const metrics = useMemo(() => calculateMetaMetrics(state), [state])
@@ -349,6 +351,22 @@ export function useMetaCalculator({
     setDailyRevenue([])
   }, [])
 
+  /** Adiciona bônus (um ou vários valores). Não conta como dia. */
+  const addBonusRevenue = useCallback((raw: string): number => {
+    const values = parseDailyRevenueBatch(raw)
+    if (values.length === 0) return 0
+    setBonusRevenue((previous) => [...previous, ...values])
+    return values.length
+  }, [])
+
+  const removeBonusRevenue = useCallback((index: number): void => {
+    setBonusRevenue((previous) => previous.filter((_, current) => current !== index))
+  }, [])
+
+  const clearBonusRevenue = useCallback((): void => {
+    setBonusRevenue([])
+  }, [])
+
   const saveDay = useCallback(
     async (mode: MetaSaveMode): Promise<boolean> => {
       if (!scopeKey) {
@@ -365,6 +383,10 @@ export function useMetaCalculator({
         mode === 'sum' && existing
           ? appendNewEntries(existing.dailyRevenue, dailyRevenue)
           : [...dailyRevenue]
+      const bonusRevenueToSave =
+        mode === 'sum' && existing
+          ? appendNewEntries(existing.bonusRevenue, bonusRevenue)
+          : [...bonusRevenue]
 
       try {
         setSaving(true)
@@ -375,6 +397,7 @@ export function useMetaCalculator({
           consideredDays,
           countedDays,
           dailyRevenue: revenue,
+          bonusRevenue: bonusRevenueToSave,
         })
         if (!isCurrentScope(scopeKey)) return false
         const nextHistory = sortHistoryDesc([
@@ -405,6 +428,7 @@ export function useMetaCalculator({
       closingDate,
       history,
       dailyRevenue,
+      bonusRevenue,
       monthlyGoal,
       sellers,
       consideredDays,
@@ -500,6 +524,10 @@ export function useMetaCalculator({
     addDailyRevenue,
     removeDailyRevenue,
     clearDailyRevenue,
+    bonusRevenue,
+    addBonusRevenue,
+    removeBonusRevenue,
+    clearBonusRevenue,
     closingDate,
     setClosingDate,
     historyForClosingDate,

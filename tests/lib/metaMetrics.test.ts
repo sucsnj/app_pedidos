@@ -22,6 +22,7 @@ function entry(overrides: Partial<MetaHistoryEntry>): MetaHistoryEntry {
     consideredDays: 22,
     countedDays: 0,
     dailyRevenue: [],
+    bonusRevenue: [],
     createdAt: '2026-10-01T10:00:00.000Z',
     updatedAt: '2026-10-01T10:00:00.000Z',
     ...overrides,
@@ -36,6 +37,7 @@ describe('metaMetrics — estado padrão', () => {
       sellers: 1,
       consideredDays: 22,
       countedDays: 0,
+      bonusRevenue: [],
       dailyRevenue: [],
     })
 
@@ -58,6 +60,7 @@ describe('metaMetrics — cálculo do ciclo', () => {
       sellers: 2,
       consideredDays: 22,
       countedDays: 0,
+      bonusRevenue: [],
       dailyRevenue: [1000, 2000],
     })
 
@@ -88,6 +91,7 @@ describe('metaMetrics — cálculo do ciclo', () => {
       sellers: 1,
       consideredDays: 21,
       countedDays: 13,
+      bonusRevenue: [],
       dailyRevenue: [1000, 2000],
     })
 
@@ -98,12 +102,30 @@ describe('metaMetrics — cálculo do ciclo', () => {
     expect(metrics.averageDaily).toBe(230.77)
   })
 
+  it('soma bônus nas vendas sem contar como dia', () => {
+    const metrics = calculateMetaMetrics({
+      monthlyGoal: 5000,
+      sellers: 1,
+      consideredDays: 22,
+      countedDays: 0,
+      dailyRevenue: [1000, 2000],
+      bonusRevenue: [500],
+    })
+
+    expect(metrics.daysEntered).toBe(2)
+    expect(metrics.daysLogged).toBe(2)
+    expect(metrics.bonusTotal).toBe(500)
+    expect(metrics.totalSold).toBe(3500)
+    expect(metrics.averageDaily).toBe(1750)
+  })
+
   it('considera a meta batida e zera a meta de hoje', () => {
     const metrics = calculateMetaMetrics({
       monthlyGoal: 1000,
       sellers: 1,
       consideredDays: 22,
       countedDays: 0,
+      bonusRevenue: [],
       dailyRevenue: [1500],
     })
 
@@ -120,6 +142,7 @@ describe('metaMetrics — cálculo do ciclo', () => {
       sellers: 1,
       consideredDays: 2,
       countedDays: 0,
+      bonusRevenue: [],
       dailyRevenue: [200, 100],
     })
 
@@ -134,6 +157,7 @@ describe('metaMetrics — cálculo do ciclo', () => {
       sellers: 1,
       consideredDays: 22,
       countedDays: 0,
+      bonusRevenue: [],
       dailyRevenue: [0],
     })
 

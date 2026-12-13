@@ -30,6 +30,11 @@ export function MetaBoard({ storeId, ready, notify }: MetaBoardProps) {
   const confirm = useConfirm()
   const meta = useMetaCalculator({ storeId, ready, notify })
 
+  const clearEntries = useCallback(() => {
+    meta.clearDailyRevenue()
+    meta.clearBonusRevenue()
+  }, [meta])
+
   const handleSaveDay = useCallback(async () => {
     let mode: MetaSaveMode = 'create'
     if (meta.historyForClosingDate) {
@@ -58,7 +63,7 @@ export function MetaBoard({ storeId, ready, notify }: MetaBoardProps) {
     const saved = await meta.saveDay(mode)
     if (!saved) return
 
-    if (meta.dailyRevenue.length > 0) {
+    if (meta.dailyRevenue.length > 0 || meta.bonusRevenue.length > 0) {
       const clear = await confirm({
         title: 'Fechamento guardado',
         message:
@@ -66,9 +71,9 @@ export function MetaBoard({ storeId, ready, notify }: MetaBoardProps) {
         confirmLabel: 'Limpar',
         cancelLabel: 'Manter',
       })
-      if (clear) meta.clearDailyRevenue()
+      if (clear) clearEntries()
     }
-  }, [meta, confirm])
+  }, [meta, confirm, clearEntries])
 
   const handleReset = useCallback(async () => {
     const confirmed = await confirm({
@@ -136,10 +141,13 @@ export function MetaBoard({ storeId, ready, notify }: MetaBoardProps) {
       <div className="min-w-0">
         <MetaDailyEntriesCard
           entries={meta.dailyRevenue}
+          bonusEntries={meta.bonusRevenue}
           plannedDailyGoal={meta.metrics.plannedDailyGoal}
           onAdd={meta.addDailyRevenue}
           onRemove={meta.removeDailyRevenue}
-          onClear={meta.clearDailyRevenue}
+          onAddBonus={meta.addBonusRevenue}
+          onRemoveBonus={meta.removeBonusRevenue}
+          onClear={clearEntries}
         />
       </div>
 
@@ -156,7 +164,10 @@ export function MetaBoard({ storeId, ready, notify }: MetaBoardProps) {
           history={meta.history}
           closingDate={meta.closingDate}
           hasClosingForDate={meta.historyForClosingDate !== null}
-          canSave={meta.dailyRevenue.length > 0 && !meta.saving}
+          canSave={
+            (meta.dailyRevenue.length > 0 || meta.bonusRevenue.length > 0) &&
+            !meta.saving
+          }
           onClosingDateChange={meta.setClosingDate}
           onSaveDay={handleSaveDay}
           onLoadEntry={meta.loadHistoryEntry}

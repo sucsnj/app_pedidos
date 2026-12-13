@@ -54,6 +54,7 @@ export function defaultMetaState(): MetaState {
     consideredDays: 22,
     countedDays: 0,
     dailyRevenue: [],
+    bonusRevenue: [],
   }
 }
 
@@ -67,6 +68,7 @@ export function sanitizeMetaState(raw: unknown): MetaState {
     consideredDays: positiveInt(raw.consideredDays, base.consideredDays),
     countedDays: nonNegativeInt(raw.countedDays),
     dailyRevenue: sanitizeDailyRevenue(raw.dailyRevenue),
+    bonusRevenue: sanitizeDailyRevenue(raw.bonusRevenue),
   }
 }
 
@@ -157,12 +159,16 @@ export function calculateMetaMetrics(state: MetaState): MetaMetrics {
   const sellers = Math.max(1, Math.floor(state.sellers))
   const consideredDays = Math.max(1, Math.floor(state.consideredDays))
   const dailyRevenue = sanitizeDailyRevenue(state.dailyRevenue)
+  const bonusRevenue = sanitizeDailyRevenue(state.bonusRevenue)
 
   const daysEntered = dailyRevenue.length
   const countedDays = nonNegativeInt(state.countedDays)
   const daysLogged = countedDays > 0 ? countedDays : daysEntered
   const daysRemaining = Math.max(0, consideredDays - daysLogged)
-  const totalSold = round2(dailyRevenue.reduce((sum, value) => sum + value, 0))
+  const bonusTotal = round2(bonusRevenue.reduce((sum, value) => sum + value, 0))
+  const totalSold = round2(
+    dailyRevenue.reduce((sum, value) => sum + value, bonusTotal),
+  )
   const differenceToGoal = round2(monthlyGoal - totalSold)
   const goalReached = monthlyGoal > 0 && differenceToGoal <= 0
   const progressPercentage = monthlyGoal > 0 ? round2((totalSold / monthlyGoal) * 100) : 0
@@ -193,6 +199,7 @@ export function calculateMetaMetrics(state: MetaState): MetaMetrics {
     daysLogged,
     daysRemaining,
     totalSold,
+    bonusTotal,
     differenceToGoal,
     goalReached,
     progressPercentage,

@@ -4,6 +4,7 @@ export interface MetaState {
   consideredDays: number
   countedDays: number
   dailyRevenue: number[]
+  bonusRevenue: number[]
 }
 
 export interface MetaHistoryEntry extends MetaState {
@@ -25,6 +26,7 @@ export interface MetaMetrics {
   daysLogged: number
   daysRemaining: number
   totalSold: number
+  bonusTotal: number
   differenceToGoal: number
   goalReached: boolean
   progressPercentage: number

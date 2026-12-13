@@ -174,6 +174,7 @@ Schema e regras de domínio. Fontes: `src/types/database.ts` (tipos) e o banco P
 | considered_days | int default 22 (check `>= 1`) |
 | counted_days | int default 0 (check `>= 0`; 0 = usa a quantidade de lançamentos) |
 | daily_revenue | jsonb default `[]` (array de numbers) |
+| bonus_revenue | jsonb default `[]` (array de numbers; soma no total sem contar como dia) |
 | created_at / updated_at | timestamptz |
 | created_by / updated_by | uuid null → `auth.users.id` (trigger de auditoria) |
 
@@ -190,13 +191,14 @@ Schema e regras de domínio. Fontes: `src/types/database.ts` (tipos) e o banco P
 | considered_days | int default 22 (check `>= 1`) |
 | counted_days | int default 0 (check `>= 0`; 0 = usa a quantidade de lançamentos) |
 | daily_revenue | jsonb default `[]` (array de numbers) |
+| bonus_revenue | jsonb default `[]` (array de numbers; soma no total sem contar como dia) |
 | created_at / updated_at | timestamptz |
 | created_by / updated_by | uuid null → `auth.users.id` (trigger de auditoria) |
 
 - **Um fechamento por loja/data** (`meta_closings_store_date_unique`): guardar o dia em `create`/`sum`/`replace`; excluir remove fisicamente (cascade natural). Índice `(store_id, closing_date desc)` para o histórico.
 - **RLS**: as duas tabelas usam `public.is_admin()` / `public.current_user_store_id()` — `admin` acessa todas as lojas; `gerente` somente a loja do perfil. A barreira é o banco; o filtro do cliente é conveniência.
 
-- **DDL**: `supabase/migrations/20261003000100_management_sales.sql` (tabelas + índices + RLS liberado para `authenticated`), `20261003000200_sellers_store.sql` (`sellers.store_id`), `20261003000300_sellers_unique_per_store.sql` (índice único por loja/ativos), `20261003000400_management_rls.sql` (RLS por loja + auditoria) `20261003000600_meta_calculator.sql` (`meta_panels`/`meta_closings` + RLS/auditoria) e `20261003000700_meta_counted_days.sql` (`counted_days`). O schema real vive no Supabase — aplicar as migrations antes de usar a tela.
+- **DDL**: `supabase/migrations/20261003000100_management_sales.sql` (tabelas + índices + RLS liberado para `authenticated`), `20261003000200_sellers_store.sql` (`sellers.store_id`), `20261003000300_sellers_unique_per_store.sql` (índice único por loja/ativos), `20261003000400_management_rls.sql` (RLS por loja + auditoria), `20261003000600_meta_calculator.sql` (`meta_panels`/`meta_closings` + RLS/auditoria), `20261003000700_meta_counted_days.sql` (`counted_days`) e `20261003000800_meta_bonus_revenue.sql` (`bonus_revenue`). O schema real vive no Supabase — aplicar as migrations antes de usar a tela.
 
 ## Regras de domínio
 

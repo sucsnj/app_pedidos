@@ -46,6 +46,7 @@ const panelRow = {
   considered_days: 22,
   counted_days: 8,
   daily_revenue: [1500, 'ignorar', 2000],
+  bonus_revenue: [300, 'ignorar'],
   created_at: '2026-10-01T10:00:00.000Z',
   updated_at: '2026-10-01T10:00:00.000Z',
   created_by: null,
@@ -61,6 +62,7 @@ const closingRow = {
   considered_days: 22,
   counted_days: 8,
   daily_revenue: [1500, 2000],
+  bonus_revenue: [300],
   created_at: '2026-10-01T10:00:00.000Z',
   updated_at: '2026-10-01T10:00:00.000Z',
   created_by: null,
@@ -84,6 +86,7 @@ describe('metaStore — Supabase', () => {
       consideredDays: 22,
       countedDays: 8,
       dailyRevenue: [1500, 2000],
+      bonusRevenue: [300],
     })
   })
 
@@ -102,6 +105,7 @@ describe('metaStore — Supabase', () => {
       consideredDays: 20,
       countedDays: 5,
       dailyRevenue: [1000, 2000],
+      bonusRevenue: [300],
     })
 
     expect(fromMock).toHaveBeenCalledWith('meta_panels')
@@ -113,6 +117,7 @@ describe('metaStore — Supabase', () => {
         considered_days: 20,
         counted_days: 5,
         daily_revenue: [1000, 2000],
+        bonus_revenue: [300],
       },
       { onConflict: 'store_id' },
     )
@@ -148,6 +153,7 @@ describe('metaStore — Supabase', () => {
       consideredDays: 22,
       countedDays: 8,
       dailyRevenue: [1500, 2000],
+      bonusRevenue: [300],
     })
 
     expect(upsert).toHaveBeenCalledWith(
@@ -159,12 +165,14 @@ describe('metaStore — Supabase', () => {
         considered_days: 22,
         counted_days: 8,
         daily_revenue: [1500, 2000],
+        bonus_revenue: [300],
       },
       { onConflict: 'store_id,closing_date' },
     )
     expect(entry.id).toBe('closing-1')
     expect(entry.countedDays).toBe(8)
     expect(entry.dailyRevenue).toEqual([1500, 2000])
+    expect(entry.bonusRevenue).toEqual([300])
   })
 
   it('exclui um fechamento pelo id', async () => {

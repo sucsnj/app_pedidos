@@ -26,15 +26,25 @@ afterEach(() => {
   container.remove()
 })
 
-async function render(props: { entries?: number[]; onClear?: () => void } = {}) {
+async function render(
+  props: {
+    entries?: number[]
+    bonusEntries?: number[]
+    onClear?: () => void
+    onAddBonus?: (raw: string) => number
+  } = {},
+) {
   await act(async () => {
     root.render(
       <ConfirmProvider>
         <MetaDailyEntriesCard
           entries={props.entries ?? []}
+          bonusEntries={props.bonusEntries ?? []}
           plannedDailyGoal={1000}
           onAdd={vi.fn()}
           onRemove={vi.fn()}
+          onAddBonus={props.onAddBonus ?? vi.fn()}
+          onRemoveBonus={vi.fn()}
           onClear={props.onClear ?? vi.fn()}
         />
       </ConfirmProvider>,
@@ -82,6 +92,31 @@ describe('MetaDailyEntriesCard — campo de lançamento', () => {
 
     await render({ entries: [] })
     expect(inputField().value).toBe('')
+  })
+
+  it('lança bônus mantendo apenas números e separadores', async () => {
+    const onAddBonus = vi.fn(() => 1)
+    await render({ onAddBonus })
+    const input = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Valor do bônus"]',
+    )
+    if (!input) throw new Error('campo de bônus não encontrado')
+
+    await act(async () => {
+      typeInto(input, 'R$ abc500,00xyz')
+    })
+    expect(input.value).toBe('500,00')
+
+    const bonusButton = Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Lançar bônus'),
+    )
+    if (!bonusButton) throw new Error('botão de bônus não encontrado')
+    await act(async () => {
+      bonusButton.click()
+    })
+
+    expect(onAddBonus).toHaveBeenCalledWith('500,00')
+    expect(input.value).toBe('')
   })
 
   it('limpa o texto pendente ao confirmar "Limpar lançamentos"', async () => {

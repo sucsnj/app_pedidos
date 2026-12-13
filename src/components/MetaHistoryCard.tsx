@@ -118,6 +118,7 @@ export function MetaHistoryCard({
               consideredDays: entry.consideredDays,
               countedDays: entry.countedDays,
               dailyRevenue: entry.dailyRevenue,
+              bonusRevenue: entry.bonusRevenue,
             })
             const hasGoal = entry.monthlyGoal > 0
             return (
@@ -171,6 +172,16 @@ export function MetaHistoryCard({
                         ))
                       )}
                     </ul>
+                    {entry.bonusRevenue.length > 0 ? (
+                      <p className="mt-2 text-xs text-gray-500">
+                        Bônus:{' '}
+                        <span className="font-semibold tabular-nums text-wine-700">
+                          {formatCurrency(
+                            entry.bonusRevenue.reduce((sum, value) => sum + value, 0),
+                          )}
+                        </span>
+                      </p>
+                    ) : null}
                     <div className="mt-3 flex flex-wrap gap-2">
                       <button
                         type="button"
